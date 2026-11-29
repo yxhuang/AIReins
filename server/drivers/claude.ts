@@ -1,3 +1,4 @@
+import { claudeMuseArgs, museMcpEnv } from "../muse-mcp-config.js";
 import { proxyEnvironment } from "../proxy-env.js";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -326,7 +327,8 @@ export class ClaudeDriver extends BaseDriver {
     };
     this.validateConfig(this.config);
     const args = claudeLaunchArgs(this.config, this.resumeSessionId);
-    const env = { ...process.env };
+    if (this.museMcp) args.push(...claudeMuseArgs());
+    const env = this.museMcp ? museMcpEnv(this.museMcp) : { ...process.env };
     delete env.CLAUDE_CODE_ENTRYPOINT;
     const entrypoint = loadPrefs().claudeCodeEntrypoint;
     if (entrypoint) env.CLAUDE_CODE_ENTRYPOINT = entrypoint;

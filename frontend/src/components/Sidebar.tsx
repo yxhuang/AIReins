@@ -473,7 +473,7 @@ export function PageIcon({ icon }: { icon: string }) {
 /** 内置「AI 用量」侧栏入口。 */
 function UsageNav({ collapsed, onPrepare, onClose }: PanelNavProps) {
   const open = useStore((value) => value.currentPageId === BUILTIN_USAGE_ID);
-  const resetPending = useStore((value) => hasResetUpdate(value.codexResets, value.now));
+  const resetPending = useStore((value) => hasResetUpdate(value.codexResets));
   const name = t("ui.SessionView.ai_usage");
   return (
     <SidebarPanel name={name} open={open} collapsed={collapsed} onClose={onClose} header={

@@ -9,6 +9,7 @@ import { useStore } from "../useStore";
 import { store } from "../store";
 import type { AntigravityRuntimeState } from "../types";
 import { DispatchDetail } from "./DispatchDetail";
+import { MuseDispatchForm } from "./MuseDispatchForm";
 import { DispatchHistory, DispatchToolIcon } from "./DispatchHistory";
 import { DispatchOverviewContext } from "./DispatchOverview";
 
@@ -31,6 +32,7 @@ export function DispatchView({ terminalOpen = false }: { terminalOpen?: boolean 
   const [now, setNow] = useState(Date.now);
   const sessions = useStore(selectTitles, (a, b) => JSON.stringify(a) === JSON.stringify(b));
   const currentId = useStore(state => state.currentId);
+  const museAvailable = useStore(state => state.meta?.museDispatch === true);
   useEffect(() => {
     if (selectedId) return;
     const mobile = window.matchMedia("(max-width: 720px)");
@@ -87,6 +89,7 @@ export function DispatchView({ terminalOpen = false }: { terminalOpen?: boolean 
   return (
     <section className="dispatch-view" aria-label={t("ui.DispatchView.dispatch_flow")}>
       {error && <p className="dispatch-error" role="alert">{t("ui.DispatchView.failed_to_load_dispatches_will_retry_automatically_sentence", { p0: (error) })}</p>}
+      {museAvailable && <MuseDispatchForm key={currentId ?? ""} sessionId={currentId ?? undefined} />}
       <section className="dispatch-panel" aria-label={t("ui.DispatchView.dispatch_topology")}>
         <div className="dispatch-panel-head"><strong>{t("ui.DispatchView.active_dispatches")}</strong>
           <span className="dispatch-panel-stat" data-status={running ? "running" : undefined}>{!overview ? t("ui.common.loading") : running ? t("ui.DispatchView.dispatches_running_trees", { p0: (running), p1: (dispatchTreeCount) }) : dispatchTreeCount ? t("ui.DispatchView.trees_recently_ended", { p0: (dispatchTreeCount) }) : t("ui.DispatchView.0_dispatches")}</span>

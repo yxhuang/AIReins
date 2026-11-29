@@ -46,6 +46,17 @@ await t("直达置顶：只接受 true，依列表顺序最多两个，Grok Bot 
   assert.match(renderPins([{ name: "No icon", url: "https://example.com", pinned: true }]), /<svg/, "无图标的置顶链接仍有通用图标");
 });
 
+await t("Muse 置顶在支持的主机打开派单浮窗，其他置顶链接保持外链", () => {
+  const muse = { name: "Muse", url: "https://muse.ai/", pinned: true };
+  const other = { name: "Unrelated", url: "https://muse.ai.example.com/", pinned: true };
+  const html = renderToStaticMarkup(React.createElement(LauncherPinnedLinks, {
+    links: [muse, other], onNavigate() {}, onMuse() {}, museDialogId: "muse-composer", museOpen: true,
+  }));
+  assert.match(html, /<button [^>]*aria-haspopup="dialog"[^>]*aria-expanded="true"[^>]*aria-controls="muse-composer"/);
+  assert.doesNotMatch(html, /href="https:\/\/muse\.ai\/"/);
+  assert.match(html, /<a [^>]*href="https:\/\/muse\.ai\.example\.com\/"/);
+});
+
 const AI_USAGE = {
   id: "ai-usage", name: "AI 用量", icon: "📊", type: "iframe",
   url: "http://127.0.0.1:8788", healthCheck: "http://127.0.0.1:8788",

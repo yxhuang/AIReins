@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "server": "tsx server/index.ts",
+    "muse:setup": "node --import tsx server/muse-setup.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:frontend": "tsc --noEmit -p frontend",
     "check:theme": "node frontend/scripts/check-theme.mjs",

@@ -1,3 +1,4 @@
+import { antigravityMuseApproval, antigravityMuseServer } from "../muse-mcp-config.js";
 import { proxyEnvironment } from "../proxy-env.js";
 import { createReadStream, readFileSync } from "node:fs";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -325,6 +326,8 @@ export class AcpDriver extends BaseDriver {
   protected ignoredToolTtlMs = 10 * 60_000;
 
   async start(): Promise<void> {
+    const muse = this.kind === "antigravity" ? this.museMcp : undefined;
+    const mcpServers = muse ? [antigravityMuseServer(muse)] : [];
     this.spawnProcess(this.kind === "antigravity" ? "agy" : "kimi", ["acp"]);
     await withTimeout(this.request("initialize", {
       protocolVersion: 1,
@@ -337,9 +340,9 @@ export class AcpDriver extends BaseDriver {
       ? await withTimeout(this.request("session/resume", {
         sessionId: this.resumeSessionId,
         cwd: this.cwd,
-        mcpServers: [],
+        mcpServers,
       }), 15_000, `${this.label} session/resume`)
-      : await withTimeout(this.request("session/new", { cwd: this.cwd, mcpServers: [] }), 15_000, `${this.label} session/new`);
+      : await withTimeout(this.request("session/new", { cwd: this.cwd, mcpServers }), 15_000, `${this.label} session/new`);
     this.nativeSessionId = result?.sessionId ?? this.resumeSessionId ?? "";
     if (!this.nativeSessionId) throw new Error(`${this.label} 未返回 sessionId`);
     this.updateConfigOptions(result?.configOptions ?? []);
@@ -615,6 +618,17 @@ export class AcpDriver extends BaseDriver {
       return;
     }
     if (method === "session/request_permission") {
+      // Antigravity ACP asks the client even when an inline CLI allow rule is supplied.
+      // The user's project opt-in only authorizes this exact provider-owned MCP tool name.
+      const params = message.params;
+      if (this.kind === "antigravity" && this.museMcp && params?.sessionId === this.nativeSessionId &&
+          Array.isArray(params.options) && this.museAutoAllowed?.()) {
+        const optionId = antigravityMuseApproval(params.toolCall, params.options, this.config.permissionMode !== "plan");
+        if (optionId !== undefined) {
+          this.replyResult(message.id, { outcome: { outcome: "selected", optionId } });
+          return;
+        }
+      }
       this.queuePermission(message, "session/request_permission", "session/request_permission", {
         toolName: message.params?.toolCall?.title ?? "tool",
         toolCall: message.params?.toolCall,

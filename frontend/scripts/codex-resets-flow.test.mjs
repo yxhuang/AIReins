@@ -99,9 +99,9 @@ assert.match(card, /role="radio" aria-label="Grok Bot" aria-checked="false"/);
 assert.match(card, /class="agent-icon agent-grok-bot"/);
 assert.match(card, /https:\/\/aihot.news\/antigravity-reset/);
 assert.match(card, /下一次重置时间/);
-assert.ok(hasResetUpdate(appStore.codexResets, appStore.now));
+assert.ok(!hasResetUpdate(appStore.codexResets), '有效预告仍展开，但已读后不继续亮绿点');
 appStore.now = Date.parse(later.schedule.from);
-assert.ok(!hasResetUpdate(appStore.codexResets, appStore.now));
+assert.ok(!hasResetUpdate(appStore.codexResets));
 card = renderCard();
 assert.match(card, /aria-expanded="false"/);
 assert.equal((card.match(/role="radio"/g) ?? []).length, 4, '公告收起时四个来源仍可选择');
@@ -109,5 +109,5 @@ appStore.codexResets = { ...baseline, sources: [{ provider: 'antigravity', statu
   { id: 'antigravity-confirmed', action: 'confirm', events: [confirmed], context: [] },
 ] } }] };
 assert.match(renderCard(), /class="codex-reset-summary">已确认/);
-assert.ok(hasResetUpdate(appStore.codexResets, appStore.now));
+assert.ok(hasResetUpdate(appStore.codexResets));
 console.log('✅ quota reset panel: collapsed history, active announcements, clock cutoff and source selection');

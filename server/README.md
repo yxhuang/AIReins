@@ -371,6 +371,15 @@ Claude 额外固定返回四个字段；未显式覆盖时的初始形状如下�
 
 可选字段 `worktree: {root, branch?}`：建会话时 cwd（或其上级）的 `.git` 是指向 `<主仓库>/.git/worktrees/<名>` 的文件（`git worktree add` 建的链接工作树）时写入，`root` 为主仓库工作区目录，`branch` 为检出分支（分离 HEAD 时省略）。cwd 先取真实路径再上溯，`root` 也是真实路径（主仓库会话若经软链别名打开，会与之分成两组）；只读 `.git`、`commondir`、`HEAD` 三个普通文件（FIFO 等特殊文件不读，避免阻塞），不调用 git。主仓库、子模块、非仓库及任何读取错误都不带此字段，也不影响建会话；共享 git 目录名不是 `.git` 的（常见的裸仓库、`--separate-git-dir`）推不出主工作区，同样不带。只看目录名，不读 git config，所以名为 `.git` 的裸仓库或元数据目录会被当作主仓库。它随注册表持久化，工作树删除后仍保留；`project-order.json` 与侧栏按 `worktree.root ?? cwd` 归组，旧会话不补算。见 [worktree.ts](worktree.ts)。
 
+### Muse 派单
+
+家里主机在 WSL 中使用 Muse 时，从仓库根目录运行 `npm run muse:setup -- '/mnt/c/Users/<Windows user>/AppData/Local/AIReins-Muse'`。它打开独立 Chrome 窗口并写入权限为 0600 的 `~/.workbench/muse.json`。在该窗口完成首次登录。以后需重新登录时运行 `npm run muse:setup`。Chrome 使用独立用户数据目录和随机 loopback 调试端口，派单优先复用专用窗口里已有的 Muse 标签页，窗口关闭后由下一次派单按需在后台启动浏览器。关闭或睡眠的主机须先恢复在线。
+
+- 手机通过现有 Tailscale 入口打开派单面板并选择「派给 Muse」。表单仅提交任务简报，建议写清任务、交付物和验收条件。当前会话作为工单来源。开启「允许此项目的会话自动向 Muse 提交公开、非敏感任务」后，Codex、Antigravity 和 Claude Code 会话可调用 `aireins_muse`。该设置按工作树主目录或会话工作目录保存，初始关闭，关闭后立即拒绝新的自动派单。已在运行的旧 worker 需要在下一次启动或续接时加载工具。
+- `GET /api/meta` 的 `museDispatch` 表示此主机已配置接入。`GET /api/muse?sessionId=…` 读取项目开关，`PUT` 设置 `{enabled:boolean}`，`POST` 提交 `{key,prompt}`，会话 ID 可省略。现有 Host、Origin 和 Tailscale 身份校验覆盖这些入口。`POST /api/muse/tool` 只接受由本机 worker 持有当前会话令牌的请求，复用同一队列；会话只能查询自己派出的工单。工具和审批配置随启动参数或 ACP 会话传递。
+- `GET /api/muse?runId=…` 返回提交回执。状态包括正在提交、已提交、需登录、浏览器不可用和无法确认。相同请求键和简报只提交一次，进程中断或页面回执不确定时不会自动重发。网页出现一条新增的简报消息后才记 `DISPATCHED`。结果在 Muse 链接中查看。Muse 使用共同聊天页时，链接打开该聊天页。派单面板沿用现有工单格式，刷新后可核对终态。
+- 工具入参限制为纯文本简报，不附带附件、聊天历史或凭据。付款、发邮件等动作仍按 Muse 的审批处理。
+
 ### 派单只读接口
 
 `delegate` 是可选的外部派单工具，AIReins 不要求安装它。实现在 `server/dispatches.ts`，路由在 `server/index.ts`。默认读取 `~/.cache/delegate`，可用

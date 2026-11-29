@@ -93,6 +93,7 @@ const fixtureScript = (locale) => `
     '/api/meta': {defaultCwd:'/repo',capabilities:{terminal:false},drivers:Object.fromEntries(['claude','codex','kimi'].map(id=>[id,{configOptions:[],available:true}]))},
     '/api/sessions': {sessions:[]}, '/api/project-order': {paths:[]}, '/api/fs/dirs': {path:'/repo',parent:'/',dirs:[],files:[]},
     '/api/pages': {pages:[]},
+    '/api/dispatches': {dispatches:[]},
     '/api/usage': ${JSON.stringify({ updated_at: iso(0), providers: [{ id: "codex", name: "Codex", plan: "Plus", status: "ok", error: null, fetched_at: iso(0), reset_credits: null, windows: [{ id: "5h", label: "5h", duration_ms: 18_000_000, used_pct: 12, resets_at: iso(7_200_000), note: null }, { id: "week", label: "Weekly", duration_ms: 604_800_000, used_pct: 25, resets_at: iso(86_400_000), note: null }] }] })},
     '/api/history': {sessions:[],truncated:false,skipped:0,empty:0,discovered:0,durationMs:0},
     '/api/links': {links:[]}, '/api/prefs': {idleReleaseMinutes:0,codexResetWatch:true},
@@ -200,6 +201,9 @@ try {
   assert.equal(await expanded(second), "true", "另一端继续显示未读");
   await click(first, '.codex-reset-rail [aria-label="Antigravity"]');
   assert.equal(await expanded(first), "true", "收起后点当前高亮图标也可以展开");
+  await waitFor(second, "document.querySelector('.codex-reset-toggle').getAttribute('aria-expanded')==='false'");
+  assert.deepEqual(await evaluate(first, "JSON.parse(window.__writes.at(-1).body)"), { id: agAlert.id, provider: "antigravity" });
+  assert.equal(await evaluate(first, "document.querySelector('.codex-reset-details a').href"), agAlert.url, "已读后保留刚查看的公告链接");
   const slider = () => evaluate(first, "document.querySelector('.codex-reset-rail .segmented-slider').style.transform");
   const firstPosition = await slider();
   const claude = '.codex-reset-rail [aria-label="Claude"]';
@@ -215,12 +219,22 @@ try {
   assert.equal(await expanded(first), "true", "新公告可以再次自动展开");
   await click(first, ".codex-reset-ack");
   await waitFor(second, "document.querySelector('.codex-reset-toggle').getAttribute('aria-expanded')==='false'");
-  assert.equal(await expanded(first), "false");
+  assert.equal(await expanded(first), "true");
   assert.deepEqual(await evaluate(first, "JSON.parse(window.__writes.at(-1).body)"), { id: "next-ag-alert", provider: "antigravity" });
+  await viewport(first, 1280, 660);
   await evaluate(first, "location.hash='#/'");
   await waitFor(first, "!document.querySelector('.usage-view')");
-  await publish(first, active);
+  await publish(first, { ...active, alerts: [alert], pending: [event], recent: [event] });
   assert.ok(await evaluate(first, "document.querySelector('.codex-reset-dot') && !document.querySelector('.codex-reset-card,.codex-reset-dialog')"));
+  await click(first, ".sidebar-foot-usage");
+  await waitFor(first, "document.querySelector('.codex-reset-rail')");
+  await click(first, '.codex-reset-rail [aria-label="Antigravity"]');
+  assert.ok(await evaluate(first, "!!document.querySelector('.codex-reset-dot')"), "另一来源还有未读时保留圆点");
+  assert.ok(await evaluate(first, "!!document.querySelector('.codex-reset-rail [aria-label=Antigravity][aria-checked=true]')"), "已读后仍停在刚选的来源");
+  await click(first, '.codex-reset-rail [aria-label="Codex"]');
+  await waitFor(first, "!document.querySelector('.codex-reset-dot')");
+  assert.deepEqual(await evaluate(first, "JSON.parse(window.__writes.at(-1).body)"), { id: alert.id });
+  assert.match(await evaluate(first, "document.querySelector('.codex-reset-event').textContent"), /北京时间预计今天 18:00 前/);
   const english = await createPage("en");
   await viewport(english, 320, 560);
   await publish(english, { ...initial, pending: [event], recent: [event] });

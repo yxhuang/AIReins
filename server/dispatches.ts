@@ -1,3 +1,4 @@
+import type { MuseReceipt } from "../shared/muse-dispatch.js";
 import { constants } from "node:fs";
 import { open, readdir, realpath, stat, type FileHandle } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -30,6 +31,7 @@ export interface Dispatch {
   parent: { agent: string; sessionId: string | null; entrypoint: string | null; model: string | null; title?: string | null; runId?: string } | null;
   promptHead: string | null;
   externalUrl?: string | null;
+  museState?: MuseReceipt["state"];
   subagents?: CodexSubagent[];
   agentType?: string | null;
   /** Native child records have no delegate prompt/log files and are display-only. */
@@ -769,7 +771,7 @@ export async function dispatchSessionMap(root = rootDirectory()): Promise<Map<st
   return value;
 }
 
-function rootDirectory(): string {
+export function rootDirectory(): string {
   return process.env.WB_DELEGATE_DIR || join(homedir(), ".cache", "delegate");
 }
 
@@ -992,6 +994,12 @@ async function readDispatch(runId: string, directory: string, includePrompt = tr
       result.files = numberValue(data.files);
       result.session = stringValue(data.session);
       if ("externalUrl" in data) result.externalUrl = dispatchExternalUrl(data.externalUrl);
+      if (result.tool === "muse") {
+        const state = data.museState;
+        if (state === "running" || state === "sent" || state === "login" || state === "unavailable" || state === "unverified") {
+          result.museState = state;
+        }
+      }
       const parent = data.parent;
       if (parent && typeof parent === "object" && !Array.isArray(parent)) {
         const input = parent as Record<string, unknown>;
@@ -1028,6 +1036,7 @@ async function readDispatch(runId: string, directory: string, includePrompt = tr
   } catch {
     if (result.status !== "running") result.status = "unknown";
   }
+  if (result.museState === "running" && result.status !== "running") result.museState = "unverified";
   try { if (includePrompt) result.promptHead = await promptHead(directory); }
   catch { if (result.status !== "running") result.status = "unknown"; }
   return result;

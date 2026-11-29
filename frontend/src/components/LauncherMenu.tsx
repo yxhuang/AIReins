@@ -4,6 +4,8 @@ import { fetchLinks, type LauncherLink } from "../api";
 import { useAnchoredMenu } from "./useAnchoredMenu";
 import { isInlineSvg } from "../pages";
 import { AgentIcon } from "./AgentIcon";
+import { MuseDispatchForm } from "./MuseDispatchForm";
+import { useStore } from "../useStore";
 
 function LauncherLinkIcon({ link, fallback = false }: { link: LauncherLink; fallback?: boolean }) {
   const { icon, name } = link;
@@ -22,12 +24,29 @@ function LauncherLinkIcon({ link, fallback = false }: { link: LauncherLink; fall
   </span>;
 }
 
-export function LauncherPinnedLinks({ links, onNavigate }: { links: LauncherLink[]; onNavigate: () => void }) {
+function isMuseLink(link: LauncherLink): boolean {
+  return link.url === "https://muse.ai/" || link.url === "https://muse.ai";
+}
+
+export function LauncherPinnedLinks({ links, onNavigate, onMuse, museDialogId, museOpen }: {
+  links: LauncherLink[];
+  onNavigate: () => void;
+  onMuse?: (trigger: HTMLButtonElement) => void;
+  museDialogId?: string;
+  museOpen?: boolean;
+}) {
   return links.filter((link) => link.pinned === true).slice(0, 2).map((link, index) =>
-    <a className="launcher-pinned-button" key={index} href={link.url} target="_blank" rel="noopener noreferrer"
-      title={link.name} aria-label={link.name} onClick={onNavigate}>
-      <LauncherLinkIcon link={link} fallback />
-    </a>);
+    onMuse && isMuseLink(link)
+      ? <button type="button" className="launcher-pinned-button muse-launch-button" key={index}
+          title={t("ui.MuseDispatch.title")} aria-label={t("ui.MuseDispatch.title")}
+          aria-haspopup="dialog" aria-expanded={Boolean(museOpen)} aria-controls={museDialogId}
+          onClick={event => onMuse(event.currentTarget)}>
+          <LauncherLinkIcon link={link} fallback />
+        </button>
+      : <a className="launcher-pinned-button" key={index} href={link.url} target="_blank" rel="noopener noreferrer"
+          title={link.name} aria-label={link.name} onClick={onNavigate}>
+          <LauncherLinkIcon link={link} fallback />
+        </a>);
 }
 
 export function LauncherMenu({ collapsed }: { collapsed: boolean }) {
@@ -40,6 +59,23 @@ export function LauncherMenu({ collapsed }: { collapsed: boolean }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  const museAvailable = useStore(state => state.meta?.museDispatch === true);
+  const museLink = museAvailable ? links.filter(link => link.pinned === true).slice(0, 2).find(isMuseLink) : undefined;
+  const [museOpen, setMuseOpen] = useState(false);
+  const museDialog = useRef<HTMLDialogElement>(null);
+  const museId = useId();
+  const openMuse = (trigger: HTMLButtonElement) => {
+    const dialog = museDialog.current;
+    if (!dialog || dialog.open) return;
+    const anchor = trigger.getBoundingClientRect();
+    dialog.style.setProperty("--muse-anchor-x", `${anchor.left}px`);
+    dialog.style.setProperty("--muse-anchor-bottom", `${window.innerHeight - anchor.top}px`);
+    setOpen(false);
+    trigger.focus({ preventScroll: true });
+    dialog.showModal();
+    setMuseOpen(true);
+    if (!window.matchMedia("(max-width: 720px)").matches) dialog.querySelector("textarea")?.focus();
+  };
   const close = (returnFocus: boolean) => {
     setOpen(false);
     if (returnFocus) buttonRef.current?.focus();
@@ -71,7 +107,8 @@ export function LauncherMenu({ collapsed }: { collapsed: boolean }) {
     groups.set(group, [...(groups.get(group) ?? []), link]);
   }
   return <div className="launcher" ref={rootRef}>
-    <LauncherPinnedLinks links={links} onNavigate={() => close(false)} />
+    <LauncherPinnedLinks links={links} onNavigate={() => close(false)}
+      onMuse={museLink ? openMuse : undefined} museDialogId={museId} museOpen={museOpen} />
     <button type="button" className="launcher-button" ref={buttonRef} title={t("ui.LauncherMenu.quick_links")} aria-label={t("ui.LauncherMenu.quick_links")}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={toggle}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -93,5 +130,23 @@ export function LauncherMenu({ collapsed }: { collapsed: boolean }) {
           </a>)}
         </section>)}
     </div>}
+    {museLink && <dialog className="muse-quick-dialog" ref={museDialog} id={museId} aria-labelledby={`${museId}-title`}
+      onClose={() => setMuseOpen(false)}
+      onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      onKeyDown={event => event.stopPropagation()}>
+      <div className="muse-quick-content">
+        <header className="muse-quick-heading">
+          <LauncherLinkIcon link={museLink} fallback />
+          <h2 id={`${museId}-title`}>{t("ui.MuseDispatch.title")}</h2>
+          <button type="button" className="btn chrome-icon-btn muse-quick-close"
+            aria-label={t("ui.common.close")} title={t("ui.common.close")} onClick={() => museDialog.current?.close()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </header>
+        <MuseDispatchForm floating />
+      </div>
+    </dialog>}
   </div>;
 }

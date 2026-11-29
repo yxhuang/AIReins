@@ -46,6 +46,9 @@ const exceptions = [
   { file: 'server/work-files.test.ts', rules: ['windows-home'],
     text: `for (const os of ["linux", "darwin"] as const) assert.throws(() => normalizeWorkPath("${windowsEscaped}file.txt", os), fails(400));`,
     reason: 'Synthetic Windows filename verifies rejection on non-WSL platforms.' },
+  { file: 'server/muse-browser.test.ts', rules: ['home-path', 'windows-home'],
+    text: `assert.equal(museProfilePath("${windows}../AppData/Local/AIReins-Muse"), false);`,
+    reason: 'A parent-directory segment in place of the Windows user must be rejected.' },
 ];
 
 const usage = 'Usage: node scripts/check-privacy.mjs [--staged | --range <base>..<head> | --commit-msg <file>] [--patterns <file>]';

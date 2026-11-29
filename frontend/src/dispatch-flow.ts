@@ -1,3 +1,4 @@
+import type { MuseReceipt } from "../../shared/muse-dispatch.js";
 import { t } from "./i18n";
 import { modelShortName } from "./config-view";
 
@@ -16,6 +17,7 @@ export interface DispatchRun {
   parent: { agent: string; sessionId: string | null; entrypoint: string | null; model?: string | null; title?: string | null; runId?: string } | null;
   promptHead?: string | null;
   externalUrl?: string | null;
+  museState?: MuseReceipt["state"];
   agentType?: string | null;
   native?: boolean;
   subagents?: DispatchSubagent[];

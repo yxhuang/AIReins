@@ -824,3 +824,7 @@ AIReins 仅开放上述白名单操作；错误与读回状态同时返回，旧
 AIReins 按启动工具 ID 和各自到期时间记录原生子代理。子代理开始唤醒时固定要结算的条目，以免条目到期后误移除还在运行的子代理。ACP 唤醒帧没有子代理 ID，AIReins 在到期后再保留 15 分钟的归属记录，优先把无法归属的唤醒记入这些条目。待回报集合为空时仅保留归属记录，会话可以回到空闲。新 prompt 打断收尾计时器时，已收到迟到唤醒的过期条目当场结算。独立后台工具唤醒不消耗子代理条目。后台工具唤醒宽限跨并发 prompt 和等待期间新开的 prompt 保留原截止时刻，即使新 prompt 的 RPC 失败也继续等待。中断时 AIReins 为仍在途的工具补发 `tool_call_completed`，状态为 `cancelled`。工具进入终态后按工具 ID 过滤迟到通知及重复终态，直到 TTL 到期。
 
 11-20 本机 CLI 日志中，`swarm` 的 `add` 成功结果包含 `status:"added"`、`name`、`model` 和 `conversation_id`，`kill` 成功结果包含 `status:"killed"` 和 `name`。二者都出现在带 `Completed At` 的 `GENERIC` 工具结果中。父会话的 `.system_generated/swarm/members.json` 按名称记录成员的角色、子会话 ID、`applied_model`、`phase` 和 `killed`。实际 Opus 5.5 High 的模型 ID 为 `claude-opus-5-5-high`。
+
+## AIReins 会话的 Muse 工具
+
+Muse 接入启用时，Codex worker 用 `-c mcp_servers.aireins_muse.*` 传入本地 stdio 工具和审批范围。Claude worker 用 `--mcp-config` 和 `--allowedTools`。Antigravity 在 ACP `session/new` / `session/resume` 的 `mcpServers` 传入同一个 stdio 工具。Antigravity 1.5.19 的 ACP 仍会发 `session/request_permission`。客户端在用户已开启项目授权、ACP session ID 匹配、`toolCall.name` 精确对应 Muse 且 CLI 提供 `allow_once` 时，按该授权回应；规划模式不批准提交。两种工具只有 `submit` 和 `status`。AIReins 用本机回环接口校验会话身份与项目授权，浏览器连接由主进程持有。

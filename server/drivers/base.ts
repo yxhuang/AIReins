@@ -107,6 +107,8 @@ export abstract class BaseDriver implements Driver {
   protected config: SessionConfig;
   protected readonly resumeSessionId?: string;
   protected readonly nativeCwd?: string;
+  protected readonly museMcp?: string;
+  protected readonly museAutoAllowed?: () => boolean;
   protected readonly callbacks: DriverCallbacks;
   protected stopping = false;
   private processGroup?: { child: ChildProcessWithoutNullStreams; identity: WorkerProcessIdentity };
@@ -117,6 +119,8 @@ export abstract class BaseDriver implements Driver {
     this.config = { ...options.config };
     this.resumeSessionId = options.resumeSessionId;
     this.nativeCwd = options.nativeCwd;
+    this.museMcp = options.museMcp;
+    this.museAutoAllowed = options.museAutoAllowed;
     this.callbacks = options.callbacks;
   }
 

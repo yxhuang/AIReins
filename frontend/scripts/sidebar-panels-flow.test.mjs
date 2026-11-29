@@ -28,17 +28,17 @@ const renderApp = () => renderToStaticMarkup(React.createElement(App));
 const mainOf = (html) => html.match(/<main class="main">([\s\S]*?)<\/main>/)?.[1];
 const sidebarOf = (html) => html.match(/<aside class="sidebar(?: sidebar-page-open)?">([\s\S]*?)<\/aside>/)?.[1];
 
-await t("重置预告到期后入口圆点随时钟消失", () => {
+await t("额度入口在重置公告读完后熄灭圆点，即使预告仍有效", () => {
   const previous = { state: store.codexResets, now: store.now };
   const deadline = Date.parse("2026-10-24T14:00:00+08:00");
   store.codexResets = {
     enabled: true, pending: [{ status: "announced", schedule: { from: new Date(deadline).toISOString() } }],
-    recent: [], alerts: [], stale: false, lastSuccessAt: null,
+    recent: [], alerts: [{ id: "new-reset", action: "announce", events: [] }], stale: false, lastSuccessAt: null,
   };
   try {
     store.now = deadline - 1;
     assert.match(renderApp(), /class="codex-reset-dot"/);
-    store.now = deadline;
+    store.handleFrame({ type: "codex_resets_updated", data: { ...store.codexResets, alerts: [] } });
     assert.doesNotMatch(renderApp(), /class="codex-reset-dot"/);
   } finally {
     store.codexResets = previous.state;

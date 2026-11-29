@@ -1,5 +1,4 @@
 import type { DispatchRun } from "./dispatch-flow";
-import type { DispatchOverview } from "./types";
 
 interface PollingEnvironment {
   visible(): boolean;
@@ -63,10 +62,10 @@ export function startSessionDispatchPolling(
 }
 
 /** 全局派单每三秒刷新，隐藏/卸载时中止在途请求。 */
-export function startDispatchPolling(
+export function startDispatchPolling<T>(
   env: PollingEnvironment,
-  fetchOverview: (signal: AbortSignal) => Promise<DispatchOverview>,
-  onOverview: (overview: DispatchOverview) => void,
+  fetchOverview: (signal: AbortSignal) => Promise<T>,
+  onOverview: (overview: T) => void,
   onError: (message: string) => void,
 ): () => void {
   let request: AbortController | null = null;
@@ -106,3 +105,13 @@ export function startDispatchPolling(
   visibility();
   return () => { stopped = true; pause(); unsubscribe(); };
 }
+
+export const browserDispatchPolling: PollingEnvironment = {
+  visible: () => document.visibilityState !== "hidden",
+  every: (callback, ms) => window.setInterval(callback, ms),
+  cancel: timer => window.clearInterval(timer as number),
+  onVisibility: callback => {
+    document.addEventListener("visibilitychange", callback);
+    return () => document.removeEventListener("visibilitychange", callback);
+  },
+};

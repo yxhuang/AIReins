@@ -253,6 +253,8 @@ export interface DriverOptions {
   config: SessionConfig;
   resumeSessionId?: string;
   nativeCwd?: string;
+  museMcp?: string;
+  museAutoAllowed?: () => boolean;
   callbacks: DriverCallbacks;
 }
 

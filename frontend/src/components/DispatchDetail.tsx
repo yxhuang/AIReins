@@ -9,6 +9,7 @@ import { store } from "../store";
 import { HistoryTimeline } from "./HistoryTimeline";
 import { PanelBackButton } from "./SidePanelResize";
 import { MarkdownMessage } from "./MarkdownMessage";
+import { museStatusLabel } from "./MuseDispatchForm";
 
 /** Show only the current dispatch's process after its last matching prompt; keep delta indices intact. */
 export function dispatchProcessMessages(messages: HistoryMessage[], prompt: string | null | undefined): HistoryMessage[] {
@@ -43,6 +44,7 @@ export function DispatchDetailHeader({ detail, sessions, now }: { detail: Detail
       {detail.credits !== null && <span className="dispatch-badge">{t("ui.DispatchDetail.credits_value", { credits: formatNumber(detail.credits, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</span>}
       {externalUrl && <a className="btn" href={externalUrl} target="_blank" rel="noopener noreferrer">{t("ui.DispatchDetail.open_in_cloud")}</a>}
     </div>
+    {detail.museState && <p className="dispatch-note">{museStatusLabel(detail.museState)}</p>}
     <p className="dispatch-detail-id mono">{detail.runId}</p>
   </header>;
 }

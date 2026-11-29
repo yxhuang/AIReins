@@ -1,3 +1,9 @@
+import { normalizeProjectPath } from "../shared/project-path.js";
+import { createDriver } from "./drivers/index.js";
+import { sendMusePrompt } from "./muse-browser.js";
+import { MuseDispatch, MuseError } from "./muse-dispatch.js";
+import { supportsMuseMcp } from "./muse-mcp-config.js";
+import { loadMuseSettings, museToolAuth, saveMuseSettings } from "./muse-settings.js";
 import { pipeline } from "node:stream";
 import { localizeContentError, withMessageMetadata } from "./i18n/messages.js";
 import { getPlatformCapabilities, platform } from "./platform.js";
@@ -11,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { acceptsGzip, compressResponse } from "./response-compression.js";
 import { WebSocket, WebSocketServer } from "ws";
 import { checkAccess, loadRemoteConfig, localPolicy, remotePolicy, saveRemoteTerminal, type AccessPolicy, type RemoteConfig } from "./access.js";
-import { countActiveDispatchesBySession, DispatchQueryError, getDispatch, getDispatchLog, getDispatchMessages, listDispatchOverview, listDispatchHistory, listParentDispatches } from "./dispatches.js";
+import { countActiveDispatchesBySession, DispatchQueryError, getDispatch, getDispatchLog, getDispatchMessages, listDispatchOverview, listDispatchHistory, listParentDispatches, rootDirectory as dispatchDirectory } from "./dispatches.js";
 import { log } from "./logger.js";
 import { DirListError, listDirectories } from "./dir-list.js";
 import { pickWindowsDirectory, pickWindowsFile, WindowsPickerError, windowsPickerEnabled } from "./windows-directory-picker.js";
@@ -109,7 +115,25 @@ try {
 } catch (error) {
   log("warn", "storage prune failed", { message: error instanceof Error ? error.message : String(error) });
 }
-const manager = new SessionManager();
+const museSettings = () => APP_CHROME ? loadMuseSettings(workbenchHome) : undefined;
+const museAuth = museToolAuth(PORT);
+const muse = new MuseDispatch(dispatchDirectory(), (prompt) => {
+  const settings = museSettings();
+  if (!settings) throw new MuseError("unavailable");
+  return sendMusePrompt(settings.profileDir, prompt);
+});
+const museProjectAllowed = (session: { cwd: string; worktree?: { root: string } }) =>
+  museSettings()?.autoProjects.includes(normalizeProjectPath(session.worktree?.root ?? session.cwd)) === true;
+const manager: SessionManager = new SessionManager((agent, options) => createDriver(agent, {
+  ...options,
+  ...(supportsMuseMcp(agent) && museSettings() ? {
+    museMcp: museAuth.forSession(options.sessionId),
+    museAutoAllowed: () => {
+      const session = manager.get(options.sessionId);
+      return Boolean(session && museProjectAllowed(session));
+    },
+  } : {}),
+}));
 const maintainStorage = createStorageMaintenance(manager, {
   get budgetBytes() { return prefs.storageBudgetBytes ?? DEFAULT_STORAGE_BUDGET_BYTES; },
   activeDispatches: (sessions) => countActiveDispatchesBySession(sessions, undefined, { fresh: true }),
@@ -504,6 +528,25 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
     if (denied) throw new ApiError(403, 40300, denied);
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? `${HOST}:${PORT}`}`);
     const method = request.method ?? "GET";
+    const handleMuse = async (action: () => Promise<unknown>) => {
+      try {
+        await respond(response, 200, 0, "success", await action(), requestId);
+      } catch (error) {
+        if (!(error instanceof MuseError)) throw error;
+        const failures = {
+          input: [400, 40080, "Invalid Muse request."],
+          missing: [404, 40480, "Muse dispatch or session not found."],
+          conflict: [409, 40980, "Muse request key is already in use."],
+          busy: [429, 42980, "The Muse dispatch queue is full."],
+          disabled: [403, 40380, "Enable automatic Muse dispatch for this project in the AIReins dispatch panel."],
+          unavailable: [503, 50380, "Muse dispatch is unavailable on this host."],
+          login: [503, 50381, "Sign in to Muse in the dedicated browser."],
+          unverified: [502, 50280, "Muse submission could not be confirmed."],
+        } as const;
+        const [status, code, message] = failures[error.code];
+        throw new ApiError(status, code, message);
+      }
+    };
     if (method === "GET" && url.pathname === "/api/meta") {
       const meta = await getMeta();
       await respond(response, 200, 0, "success", {
@@ -513,6 +556,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
         remoteTerminalEnabled: REMOTE_CONFIG ? REMOTE_CONFIG.terminal === true : undefined,
         platform,
         terminalShell: basename(resolveShell(undefined).file),
+        museDispatch: Boolean(museSettings()),
         capabilities: getPlatformCapabilities({ local: policy.kind === "local", remoteTerminal: REMOTE_CONFIG?.terminal,
           chrome: appWindowEnabled(policy, APP_CHROME), picker: windowsPickerEnabled(policy.kind === "local"),
           shellOpen: systemOpenEnabled(policy.kind === "local"), powerOff: powerOffEnabled(prefs.shutdownCommand) }),
@@ -745,6 +789,50 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
           response.destroy();
           log("warn", "upload stream failed", { requestId, message: error.message });
         }
+      });
+    } else if (url.pathname === "/api/muse/tool" && method === "POST") {
+      if (policy.kind !== "local" || request.headers.origin !== undefined) throw new ApiError(403, 40300, "Muse tool requires a local worker.");
+      const input = await readJson(request, 64 * 1024) as Record<string, unknown> | null;
+      const sessionId = input?.sessionId;
+      if (!museAuth.matches(sessionId, request.headers.authorization)) throw new ApiError(403, 40300, "Muse worker is not authorized.");
+      const session = manager.get(sessionId);
+      if (!session || !supportsMuseMcp(session.agent)) throw new ApiError(403, 40300, "Muse worker is not authorized.");
+      await handleMuse(async () => {
+        if (input?.name === "status") return muse.status(input.value, session.id);
+        if (input?.name !== "submit") throw new MuseError("input");
+        if (!museProjectAllowed(session) || session.config.permissionMode === "plan") throw new MuseError("disabled");
+        return muse.submit(input.value, session);
+      });
+    } else if (url.pathname === "/api/muse") {
+      await handleMuse(async () => {
+        const settings = museSettings();
+        if (!settings) throw new MuseError("unavailable");
+        const sessionId = url.searchParams.get("sessionId");
+        const session = sessionId ? manager.get(sessionId) : undefined;
+        if (sessionId && !session) throw new MuseError("missing");
+        const project = session && normalizeProjectPath(session.worktree?.root ?? session.cwd);
+        const auto = () => ({
+          auto: Boolean(project && settings.autoProjects.includes(project)),
+          canAuto: Boolean(session && supportsMuseMcp(session.agent)),
+        });
+        if (method === "GET") {
+          const runId = url.searchParams.get("runId");
+          return runId ? muse.status(runId) : auto();
+        }
+        if (method === "POST") return muse.submit(await readJson(request, 64 * 1024), session);
+        if (method === "PUT" && project && session && supportsMuseMcp(session.agent)) {
+          const input = await readJson(request, 1024) as { enabled?: unknown } | null;
+          if (typeof input?.enabled !== "boolean") throw new MuseError("input");
+          // Reload after reading the request so concurrent updates to other projects survive.
+          const current = museSettings();
+          if (!current) throw new MuseError("unavailable");
+          const projects = new Set(current.autoProjects);
+          if (input.enabled) projects.add(project);
+          else projects.delete(project);
+          saveMuseSettings(workbenchHome, { ...current, autoProjects: [...projects] });
+          return { auto: input.enabled, canAuto: true };
+        }
+        throw new MuseError("input");
       });
     } else if (method === "GET" && url.pathname === "/api/dispatches") {
       try {

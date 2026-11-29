@@ -1,3 +1,4 @@
+import { codexMuseArgs, museMcpEnv } from "../muse-mcp-config.js";
 import type {
   ConfigOptionValue,
   ConfigOptionId,
@@ -349,7 +350,8 @@ export class CodexDriver extends BaseDriver {
   }
 
   async start(): Promise<void> {
-    this.spawnProcess("codex", ["app-server", "--stdio"]);
+    const muse = this.museMcp;
+    this.spawnProcess("codex", [...(muse ? codexMuseArgs() : []), "app-server", "--stdio"], muse ? { env: museMcpEnv(muse) } : {});
     const initialized = await withTimeout(this.request("initialize", {
       clientInfo: { name: "workbench", title: "Workbench", version: "0.1.0" },
       // Temporary thread isolation uses experimental empty capability/environment fields.

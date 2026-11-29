@@ -69,6 +69,7 @@ node frontend/scripts/smoke-ws.mjs  # 需后端；会创建测试会话、批准
 - 左上角 **AR 标志（`BrandMark`：单色随文字色，粗笔画、宽字形，R 是一根带缝线的皮缰绳摆成、尾端绕成缰绳圈；高 18px（收起态 16px）放进 35px 按钮，不改变顶栏高度；启动页同一标志放大到 64px；应用图标 `public/icon.svg` 同形）｜当前主机** 整体为主机选择按钮（描边/高光/轻投影，无小箭头）：本机入口显示「本机」，远程用 Tailscale MagicDNS 机器名；窗口标题同步连接身份且保留未决闸门计数。300px 菜单的本机项显示「机器名（本机）」；本机名来自 meta.hostName，并随来源返回上下文携带；旧后端缺字段时回退「本机」，需要后端重启后生效。菜单支持整页切换、新标签和管理主机，设置「主机」组的「主机与连接」直接打开此菜单。地址只存浏览器，通过经过校验的 fragment 带到目标源并在 `store.init()` 前消费；目标列表合并保留，手机直接远程不产生 localhost 返回入口。文件保存/未保存与未发送输入有保护，切换不操作后台任务。连接与两机安装见 [主机连接说明](../docs/host-connections.md)，逻辑在 `host-connections.ts`，控件在 `HostSwitcher.tsx`。
 
 - 底栏顺序为「设置 · 历史 · 额度（及扩展页面）· 置顶 · 直达」。直达按仓库 `pages/links.json` 与用户目录 `~/.workbench/pages/links.json`（可由 `WORKBENCH_HOME` 覆盖）合并后的 `group` 分组，同 URL 的本机条目覆盖整条配置。侧栏首屏加载 `/api/links`，打开「直达」时重新读取并同步置顶入口。前两个 `pinned: true` 的条目在直达旁显示纯图标外链按钮，直达菜单仍显示所有条目。置顶与菜单共用图标渲染，支持 `agent:grok-bot` 等内置品牌图标、内联 SVG 和 emoji。链接在新标签页打开。
+- 配置 Muse 派单的主机上，左下角 Muse 置顶图标打开浮窗，直接提交工作台级简报，无需选中会话。光标在浮窗输入框内时，按 `Ctrl+Enter` 等同于点击「提交派单」，单按 `Enter` 可换行。「直达」菜单仍可打开 Muse 网页。浮窗复用派单表单与回执，关闭后保留当前页面中的草稿和提交状态；桌面贴近图标显示，手机贴近可视区域底部。
 - 展开态的历史与额度胶囊默认使用两侧各 6px 内边距及 4px 图文间距，为置顶与直达留出空间。桌面展开态的置顶与直达圆钮为 36px，作为一组靠右，空间不足时随底栏换行。收起态侧栏宽 48px，底栏圆钮为 32px、图标 20px，置顶与直达相邻竖排。手机置顶圆钮与设置齿轮同为 40px，底栏左对齐、可换行。手机窄屏有置顶时，直达也缩为圆形图标按钮。直达为 200px 浮层，展开态通常贴直达按钮右缘向上打开，手机有置顶时贴底栏右缘，桌面收起态从侧栏右侧（left 56px）弹出。设置浮层在桌面收起时同样从侧栏右侧弹出。
 - 输入框有文字时，Claude/Antigravity/Codex 的 R 在末尾追加 `/refine-prompt` / `/refine-prompt` / `$refine-prompt` 并保留焦点（会话页与新建页同一逻辑，新建页的 R 在输入框右下、发送键上方）；手机替换缓存时间槽位，Kimi 暂无确切 skill 语法而隐藏。
 
@@ -91,9 +92,11 @@ node frontend/scripts/smoke-ws.mjs  # 需后端；会创建测试会话、批准
 
 ## 派单面板
 
+- 配置 Muse 的主机显示「派给 Muse」折叠表单。手机可从当前会话打开派单面板，提交纯文本简报、查看回执并进入 Muse 任务。Codex、Antigravity 和 Claude Code 会话的面板可按项目保存自动派单开关。
+
 - 主体与近 7 天历史卡片统一标题字号、水平边距和标题高度，卡片之间保留 12px 间距；没有派单时只在主体卡片内显示一次空状态。历史仍默认折叠，展开后才加载。
 
-- `#/dispatches` / `#/dispatches/<runId>` / `?runs=` 打开右侧只读面板。会话内「查看派单」和有本会话派单时的手机徽章走 `?runs=`，在全局流程图高亮对应任务。详情从流程图卡片或历史派单进入。关闭恢复原会话或历史预览，与终端共用宽度记忆，支持拖拽、方向键、双击复位。入口与壳见 [DispatchPanel.tsx](src/components/DispatchPanel.tsx)、[SidePanelResize.tsx](src/components/SidePanelResize.tsx)。
+- `#/dispatches` / `#/dispatches/<runId>` / `?runs=` 打开右侧派单面板。会话内「查看派单」和有本会话派单时的手机徽章走 `?runs=`，在全局流程图高亮对应任务。详情从流程图卡片或历史派单进入。关闭恢复原会话或历史预览，与终端共用宽度记忆，支持拖拽、方向键、双击复位。入口与壳见 [DispatchPanel.tsx](src/components/DispatchPanel.tsx)、[SidePanelResize.tsx](src/components/SidePanelResize.tsx)。
 - 派单树数据由 [dispatch-flow.ts](src/dispatch-flow.ts) 的 `buildDispatchTree` 纯函数生成，节点分 executor/run/subagent，执行端分 idle/single/group：单派单直接显示执行 agent；同一执行端多单时上层每单一行摘要（默认最多三行，`+N` 展开；折叠只收摘要行，下层任务块和子代理始终完整画出），下层分别画任务块，连线按派单顺序从执行端卡片底边的独立锚点出发；Codex 子代理连接所属派单或父 thread 节点，递归不限层。DispatchView.tsx 只负责紧凑卡片渲染和 ResizeObserver 几何测量；每层节点最大 148px、派单人最大 208px，窄面板按可用宽度收窄，长文本保留在 title；模型显示短名（`sol · xhigh`）。空闲执行端只显示小胶囊；Claude 执行端用珊瑚橙身份色（如 `opus · high`），delegate 派单可打开详情；Claude 原生子代理保持只读展示，不打开 delegate 详情，无近期记录时隐藏。标题按各家 `parent.sessionId` + 执行端匹配工作台/原生 id，独立 CLI 父会话复用服务端 `parent.title`，缺标题则显示短 ID，模型优先匹配会话值、否则 `parent.model`；按主运行时合成树（Claude → Antigravity → Codex → Kimi，无派单者隐藏），跨工具派单连接实际父节点。Codex/Luna 与 Kimi 原生子代理可由独立会话发现，均只读展示。
 - 多个派单会话沿用派单人卡片的一行摘要，包含标题和各自运行单数，完整标题保留在 title；工作台/原生 id 别名去重，单会话保持原显示。
 - 从当前 Antigravity 会话打开派单面板时，若没有该运行时的近期工单，显示当前会话及 Codex、Kimi 两条空闲分支。工单出现后沿用同一棵树展示执行状态和详情入口。空闲分支不计入派单统计，Copilot 有工单时才显示在 Antigravity 树中。
@@ -242,7 +245,7 @@ macOS 实验性 `fileEdit:false`：文件 metadata 的 `editable` 同时为 fals
 
 设置 → 会话 →「额度重置公告」默认关闭。开启后服务端每 10 分钟向 AIHOT 查询 Codex、Antigravity、Claude、Grok Bot 的公开公告。状态在全局 WS 每次连通时取 GET，并以版本戳防止旧请求覆盖新帧。
 
-额度页底部 `.usage-scroll` 下方保留一行「重置事件」和品牌图标滑轨。点按图标可直接展开该来源，用方向键也能切换。最新未读公告或有效预告会自动展开，显示来源、时间、原帖和已读操作。无未读且预告结束后恢复一行，也可以手动展开查看近期公告。点标题收起仅影响当前页面，「知道了」才会共享已读状态。未读公告或有效预告会在侧栏额度入口显示圆点。
+额度页底部 `.usage-scroll` 下方保留一行「重置事件」和品牌图标滑轨。点按图标或用方向键切换，可直接展开该来源并标记当前显示的公告为已读，详情和原帖入口仍留在面板内。「知道了」也可标记已读，两种操作都会同步到其他页面。最新未读公告或有效预告会自动展开，点标题收起仅影响当前页面。侧栏额度入口的绿点在所有公告读完后消失，仍有效的预告可以继续在面板中查看。
 
 折叠区约 36px，展开不超过 104px 或额度面板高度的四分之一（极矮面板保留折叠行），额外内容独立滚动，字号 13.5px。公告只在额度页展示。
 

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import type { CodexResetEvent, CodexResetStatus, QuotaResetStatus } from "../../../server/codex-resets";
+import type { CodexResetAlert, CodexResetEvent, CodexResetStatus, QuotaResetStatus } from "../../../server/codex-resets";
 import { quotaResetFeeds, quotaResetSource, type QuotaResetProvider } from "../../../shared/quota-reset-feeds";
 import { formatDate, formatRelativeTime, t } from "../i18n";
 import { store } from "../store";
@@ -24,8 +24,8 @@ function resetSources(state: QuotaResetStatus | null) {
   return state?.enabled ? [{ provider: "codex" as const, status: state }, ...(state.sources ?? [])] : [];
 }
 
-export function hasResetUpdate(state: QuotaResetStatus | null, now: number): boolean {
-  return resetSources(state).some(({ status }) => status.alerts.length || status.pending.some(event => upcomingReset(event, now)));
+export function hasResetUpdate(state: QuotaResetStatus | null): boolean {
+  return resetSources(state).some(({ status }) => status.alerts.length > 0);
 }
 
 function relative(value: string | undefined, now: number): string {
@@ -63,9 +63,8 @@ export function CodexResetCard() {
   const detailsId = useId();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
-  const [selection, setSelection] = useState<{ provider: QuotaResetProvider; eventKey: string | null } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [selection, setSelection] = useState<{ provider: QuotaResetProvider; alert?: CodexResetAlert } | null>(null);
+  const [acknowledgements, setAcknowledgements] = useState<Partial<Record<QuotaResetProvider, { id: string; error?: string }>>>({});
   const providerOptions = useMemo(() => resetSources(snapshot).map(({ provider }) => {
     const label = quotaResetFeeds[provider];
     return { value: provider, label, icon: <AgentIcon agent={provider} label={label} /> };
@@ -83,32 +82,46 @@ export function CodexResetCard() {
     ?? sources.find(source => source.pending);
   const eventKey = active ? `${active.provider}:${active.alert ? "post:" + active.alert.id : "event:" + active.pending?.id}` : null;
   const confirmedAt = (source: (typeof sources)[number]) => Date.parse(eventDate(source.confirmed) ?? "") || 0;
-  const feed = (selection?.eventKey === eventKey && sources.find(source => source.provider === selection.provider))
+  const feed = (selection && sources.find(source => source.provider === selection.provider))
     || active
     || sources.reduce<(typeof sources)[number] | undefined>((best, source) => !best || confirmedAt(source) > confirmedAt(best) ? source : best, undefined);
   if (!feed) return null;
 
-  const { provider, status, alert } = feed;
+  const { provider, status, alert: unread } = feed;
+  const alert = unread ?? (selection?.provider === provider ? selection.alert : undefined);
   const open = manualOpen || (eventKey !== null && eventKey !== dismissed);
-  const summary = open ? (feed.alert || feed.pending ? feed : undefined) : active;
+  const summary = open ? (alert || feed.pending ? { provider, alert } : undefined) : active;
   const event = alert?.events[0] ?? feed.pending ?? feed.confirmed;
   const timestamp = event ? resetTime(event, now) : alert ? relative(alert.publishedAt, now) : "";
   const url = alert?.url ?? eventUrl(event);
   const stage = (action?: string) => t(action === "confirm" ? "ui.CodexResets.confirmed" : "ui.CodexResets.announced");
-  const acknowledge = async () => {
-    if (!alert || saving) return;
-    setSaving(true);
-    setError("");
-    try { await store.ackCodexReset(alert.id, provider === "codex" ? undefined : provider); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
-    finally { setSaving(false); }
+  const acknowledgement = acknowledgements[provider];
+  const saving = !!unread && acknowledgement?.id === unread.id && acknowledgement.error === undefined;
+  const error = unread && acknowledgement?.id === unread.id ? acknowledgement.error : undefined;
+  const viewProvider = async (source: (typeof sources)[number]) => {
+    const { provider: next, alert } = source;
+    setSelection({ provider: next, alert: alert ?? (selection?.provider === next ? selection.alert : undefined) });
+    setManualOpen(true);
+    if (!alert || (acknowledgements[next]?.id === alert.id && acknowledgements[next]?.error === undefined)) return;
+
+    const request = { id: alert.id };
+    setAcknowledgements(previous => ({ ...previous, [next]: request }));
+    let error: string | undefined;
+    try { await store.ackCodexReset(alert.id, next === "codex" ? undefined : next); }
+    catch (reason) { error = reason instanceof Error ? reason.message : String(reason); }
+    setAcknowledgements(previous => previous[next] === request
+      ? { ...previous, [next]: error === undefined ? undefined : { id: alert.id, error } }
+      : previous);
   };
 
   return <section className="codex-reset-card" aria-label={t("ui.CodexResets.title")}>
     <div className="codex-reset-header">
       <button type="button" className="codex-reset-toggle" aria-expanded={open} aria-controls={detailsId} onClick={() => {
         setManualOpen(!open);
-        if (open) setDismissed(eventKey);
+        if (open) {
+          setDismissed(eventKey);
+          setSelection(null);
+        }
       }}>
         <span>{t("ui.CodexResets.events")}</span>
         {summary && <span className="codex-reset-summary">{!open && providerOptions.length === 1 && `${quotaResetFeeds[summary.provider]} · `}{stage(summary.alert?.action)}</span>}
@@ -116,9 +129,8 @@ export function CodexResetCard() {
       </button>
       {providerOptions.length > 1 && <Segmented className="codex-reset-rail" role="radiogroup"
         ariaLabel={t("ui.CodexResets.provider")} options={providerOptions} value={open ? provider : active?.provider ?? null} onChange={next => {
-          setSelection({ provider: next, eventKey });
-          if (!open) setManualOpen(true);
-          setError("");
+          const source = sources.find(source => source.provider === next);
+          if (source) void viewProvider(source);
         }} />}
     </div>
     <div id={detailsId} className="codex-reset-details" hidden={!open}>
@@ -130,12 +142,12 @@ export function CodexResetCard() {
         <div className="codex-reset-links">
           {url && <a href={url} target="_blank" rel="noopener noreferrer">{t("ui.CodexResets.post")}</a>}
           <a href={quotaResetSource(provider)} aria-label={t("ui.CodexResets.source")} target="_blank" rel="noopener noreferrer">AIHOT</a>
-          {alert && <button type="button" className="btn codex-reset-ack" disabled={saving} onClick={() => void acknowledge()}>{t(saving ? "ui.common.saving" : "ui.CodexResets.ack")}</button>}
+          {unread && <button type="button" className="btn codex-reset-ack" disabled={saving} onClick={() => void viewProvider(feed)}>{t(saving ? "ui.common.saving" : "ui.CodexResets.ack")}</button>}
         </div>
       </div>
       {status.stale && status.lastSuccessAt && <p className="codex-reset-stale">{staleText(status, now)}</p>}
       {error && <p className="new-error" role="alert">{error}</p>}
-      {!alert && status.recent.length > 1 && <details className="codex-reset-history" key={provider}>
+      {!unread && status.recent.length > 1 && <details className="codex-reset-history" key={provider}>
         <summary>{t("ui.CodexResets.history")}</summary>
         <ul>{status.recent.map(item => <li key={item.id}>
           {eventUrl(item) ? <a href={eventUrl(item)} target="_blank" rel="noopener noreferrer">{item.title || typeLabel(item)}</a> : item.title || typeLabel(item)}
