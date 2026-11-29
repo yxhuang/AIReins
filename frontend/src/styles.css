@@ -2948,6 +2948,10 @@ body.resizing {
 .app:not(.sidebar-collapsed) .sidebar-foot-pages > .page-nav .page-nav-item.active .page-icon svg { stroke-width: 2.5; transform: scale(0.85); }
 .app:not(.sidebar-collapsed) .sidebar-foot .sidebar-panel-head > .icon-btn { display: none; }
 .app:not(.sidebar-collapsed) .sidebar-foot .sidebar-panel-open .page-nav-item { padding-right: 10px; }
+.app:not(.sidebar-collapsed) .sidebar-foot .sidebar-foot-pages > .page-nav .page-nav-item:is(.sidebar-foot-history, .sidebar-foot-usage) {
+  padding-inline: 6px;
+  gap: 4px;
+}
 .app:not(.sidebar-collapsed) .sidebar-foot .settings-panel { left: -10px; }
 .app:not(.sidebar-collapsed) .sidebar-foot :is(.settings-gear, .launcher-pinned-button):hover, .launcher-button:hover { background: var(--raised-bg-hover); }
 /* 收起态从下到上 = 展开态从左到右：设置 · 历史 · 扩展页面 · 置顶 · 直达 */

@@ -420,7 +420,7 @@ function HistoryNav({ collapsed, onPrepare, onClose }: PanelNavProps) {
     <SidebarPanel name={t("ui.common.session_history")} open={historyOpen} collapsed={collapsed} onClose={onClose} header={
       <button
         type="button"
-        className={`page-nav-item${historyOpen ? " active" : ""}`}
+        className={`page-nav-item sidebar-foot-history${historyOpen ? " active" : ""}`}
         title={historyOpen ? t("ui.Sidebar.collapse_session_history") : t("ui.Sidebar.session_history_browse_native_histories_saved_by")}
         aria-label={historyOpen ? t("ui.Sidebar.back_collapse_session_history") : t("ui.common.session_history")}
         aria-expanded={historyOpen}
