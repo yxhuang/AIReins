@@ -9,7 +9,16 @@ import { store } from "../store";
 import { HistoryTimeline } from "./HistoryTimeline";
 import { PanelBackButton } from "./SidePanelResize";
 import { MarkdownMessage } from "./MarkdownMessage";
-import { museStatusLabel } from "./MuseDispatchForm";
+import { museConversationUrl } from "../../../shared/muse-dispatch";
+import { handleMuseLinkClick } from "../muse-window";
+
+const museStatusKeys: Record<NonNullable<Detail["museState"]>, string> = {
+  running: "ui.MuseDispatch.running",
+  sent: "ui.MuseDispatch.sent",
+  login: "ui.MuseDispatch.login",
+  unavailable: "ui.MuseDispatch.unavailable",
+  unverified: "ui.MuseDispatch.unverified",
+};
 
 /** Show only the current dispatch's process after its last matching prompt; keep delta indices intact. */
 export function dispatchProcessMessages(messages: HistoryMessage[], prompt: string | null | undefined): HistoryMessage[] {
@@ -33,6 +42,7 @@ export function DispatchDetailHeader({ detail, sessions, now }: { detail: Detail
   const statusLabel = detail.status === "running" ? t("ui.common.running") : detail.status === "DISPATCHED" ? status.label : detail.status;
   const acceptance = detail.acceptResult?.split("←")[0]?.trim();
   const externalUrl = dispatchExternalUrl(detail.externalUrl);
+  const museUrl = externalUrl && museConversationUrl(externalUrl);
   return <header className="dispatch-detail-head" data-tool={detail.tool}>
     <p className="dispatch-detail-source">{dispatcher} → {dispatcherLabel(detail.tool)}</p>
     <h1>{dispatchName(detail)}</h1>
@@ -42,9 +52,11 @@ export function DispatchDetailHeader({ detail, sessions, now }: { detail: Detail
       <span className={`dispatch-badge ${detail.status === "running" ? "running" : status.className}`}>{t("ui.DispatchDetail.status_value", { status: statusLabel })}</span>
       {detail.status !== "running" && acceptance && <span title={detail.acceptResult || undefined} className={`dispatch-badge ${detail.status === "ACCEPT_FAIL" ? "failed" : ""}`}>{t("ui.DispatchDetail.acceptance_value", { result: acceptance })}</span>}
       {detail.credits !== null && <span className="dispatch-badge">{t("ui.DispatchDetail.credits_value", { credits: formatNumber(detail.credits, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</span>}
-      {externalUrl && <a className="btn" href={externalUrl} target="_blank" rel="noopener noreferrer">{t("ui.DispatchDetail.open_in_cloud")}</a>}
+      {museUrl ? <a className="btn" href={museUrl} target="_blank" rel="noopener noreferrer" onClick={event => {
+        handleMuseLinkClick(event, museUrl);
+      }}>{t("ui.DispatchDetail.open_in_muse")}</a> : externalUrl && <a className="btn" href={externalUrl} target="_blank" rel="noopener noreferrer">{t("ui.DispatchDetail.open_in_cloud")}</a>}
     </div>
-    {detail.museState && <p className="dispatch-note">{museStatusLabel(detail.museState)}</p>}
+    {detail.museState && <p className="dispatch-note">{t(museStatusKeys[detail.museState])}</p>}
     <p className="dispatch-detail-id mono">{detail.runId}</p>
   </header>;
 }

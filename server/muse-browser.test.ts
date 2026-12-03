@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { museBrowserEndpoint, museProfilePath, museTabId } from "./muse-browser.js";
+import { museBrowserEndpoint, museProfilePath, museTabId, sendMusePrompt } from "./muse-browser.js";
 
 assert.equal(museBrowserEndpoint("49251\r\n/devtools/browser/1ab-xyz\r\n"), "ws://127.0.0.1:49251/devtools/browser/1ab-xyz");
 assert.equal(museBrowserEndpoint("0\n/devtools/browser/1ab-xyz"), undefined);
@@ -75,5 +75,33 @@ assert.equal(page("inspect").login, true);
 location.origin = "https://example.com";
 location.hostname = "example.com";
 assert.equal(page("focus", "test prompt").ready, undefined);
+
+for (const login of [false, true]) {
+  const calls: string[] = [];
+  const open = async () => ({
+    async call(method: string, params: Record<string, unknown>) {
+      calls.push(method);
+      if (method === "Target.createTarget") {
+        assert.deepEqual(params, { url: "https://muse.ai", background: true });
+        return { targetId: "dispatch-only" };
+      }
+      if (method === "Target.closeTarget") assert.deepEqual(params, { targetId: "dispatch-only" });
+      return {};
+    },
+    async attach(id: string) { assert.equal(id, "dispatch-only"); return "dispatch-cdp"; },
+    async evaluate(id: string, action: string) {
+      assert.equal(id, "dispatch-cdp");
+      if (login) return { login: true };
+      if (action === "send") return { clicked: true, before: 0 };
+      if (action === "receipt") return { receipt: "https://muse.ai/chat/test" };
+      return { ready: true };
+    },
+    close() { calls.push("disconnect"); },
+  });
+  const result = sendMusePrompt("isolated-fixture", "test", open);
+  if (login) await assert.rejects(result, { message: "login" });
+  else assert.equal(await result, "https://muse.ai/chat/test");
+  assert.deepEqual(calls, ["Target.createTarget", ...(login ? [] : ["Input.insertText"]), "Target.closeTarget", "disconnect"]);
+}
 
 console.log("Muse browser tests passed");

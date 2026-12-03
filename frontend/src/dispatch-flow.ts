@@ -254,7 +254,7 @@ export function dispatchName(run: DispatchRun): string {
   const name = run.name.trim();
   if (name && name !== run.tool) return name;
   const head = (run.promptHead ?? "").split("\n").map((line) => line.replace(/^#+\s*/, "").replace(/^工单[:：]\s*/, "").trim()).find(Boolean);
-  return head || name || run.runId.replace(/^\d{8}-\d{6}-(?:codex|kimi|copilot|claude|muse|grok-bot)-/, "") || run.runId;
+  return head || name || run.runId.replace(/^\d{8}-\d{6}-(?:codex|kimi|copilot|claude|antigravity|muse|grok-bot)-/, "") || run.runId;
 }
 
 export function dispatchSeconds(run: DispatchRun, now: number): number | null {

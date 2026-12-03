@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MUSE_PROMPT_LIMIT, type MuseReceipt } from "../shared/muse-dispatch.js";
+import { MUSE_PROMPT_LIMIT, museConversationUrl, type MuseReceipt } from "../shared/muse-dispatch.js";
+export { museConversationUrl } from "../shared/muse-dispatch.js";
 
 const KEY = /^(\d{8}-\d{6})-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 const RUN_ID = /^\d{8}-\d{6}-muse-ar-[0-9a-f]{32}$/;
@@ -30,14 +31,6 @@ interface RunRecord {
   externalUrl?: string;
   museState: MuseReceipt["state"];
   promptHash: string;
-}
-
-export function museConversationUrl(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (url.origin !== "https://muse.ai" || url.username || url.password) return;
-    return url.origin + url.pathname;
-  } catch { /* Only use a verified first-party conversation link. */ }
 }
 
 export class MuseDispatch {

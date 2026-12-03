@@ -69,7 +69,7 @@ node frontend/scripts/smoke-ws.mjs  # 需后端；会创建测试会话、批准
 - 左上角 **AR 标志（`BrandMark`：单色随文字色，粗笔画、宽字形，R 是一根带缝线的皮缰绳摆成、尾端绕成缰绳圈；高 18px（收起态 16px）放进 35px 按钮，不改变顶栏高度；启动页同一标志放大到 64px；应用图标 `public/icon.svg` 同形）｜当前主机** 整体为主机选择按钮（描边/高光/轻投影，无小箭头）：本机入口显示「本机」，远程用 Tailscale MagicDNS 机器名；窗口标题同步连接身份且保留未决闸门计数。300px 菜单的本机项显示「机器名（本机）」；本机名来自 meta.hostName，并随来源返回上下文携带；旧后端缺字段时回退「本机」，需要后端重启后生效。菜单支持整页切换、新标签和管理主机，设置「主机」组的「主机与连接」直接打开此菜单。地址只存浏览器，通过经过校验的 fragment 带到目标源并在 `store.init()` 前消费；目标列表合并保留，手机直接远程不产生 localhost 返回入口。文件保存/未保存与未发送输入有保护，切换不操作后台任务。连接与两机安装见 [主机连接说明](../docs/host-connections.md)，逻辑在 `host-connections.ts`，控件在 `HostSwitcher.tsx`。
 
 - 底栏顺序为「设置 · 历史 · 额度（及扩展页面）· 置顶 · 直达」。直达按仓库 `pages/links.json` 与用户目录 `~/.workbench/pages/links.json`（可由 `WORKBENCH_HOME` 覆盖）合并后的 `group` 分组，同 URL 的本机条目覆盖整条配置。侧栏首屏加载 `/api/links`，打开「直达」时重新读取并同步置顶入口。前两个 `pinned: true` 的条目在直达旁显示纯图标外链按钮，直达菜单仍显示所有条目。置顶与菜单共用图标渲染，支持 `agent:grok-bot` 等内置品牌图标、内联 SVG 和 emoji。链接在新标签页打开。
-- 配置 Muse 派单的主机上，左下角 Muse 置顶图标打开浮窗，直接提交工作台级简报，无需选中会话。光标在浮窗输入框内时，按 `Ctrl+Enter` 等同于点击「提交派单」，单按 `Enter` 可换行。「直达」菜单仍可打开 Muse 网页。浮窗复用派单表单与回执，关闭后保留当前页面中的草稿和提交状态；桌面贴近图标显示，手机贴近可视区域底部。
+- 桌面宽屏用鼠标左键点击左下角 Muse 置顶图标、「直达」菜单中的 Muse 链接或派单详情的「在 Muse 中打开」，会在屏幕右侧打开名为 `aireins-muse` 的原生弹窗（默认宽 784px，满足 Muse 768px 左侧导航栏展开断点并留 16px 余量），实现见 [muse-window.ts](src/muse-window.ts)。中键、修饰键点击、手机、窄屏、粗指针设备以及浏览器拦截弹窗时，沿用原生外链行为，直接打开 `https://muse.ai/...`。右键菜单保留浏览器提供的分屏等打开方式。
 - 展开态的历史与额度胶囊默认使用两侧各 6px 内边距及 4px 图文间距，为置顶与直达留出空间。桌面展开态的置顶与直达圆钮为 36px，作为一组靠右，空间不足时随底栏换行。收起态侧栏宽 48px，底栏圆钮为 32px、图标 20px，置顶与直达相邻竖排。手机置顶圆钮与设置齿轮同为 40px，底栏左对齐、可换行。手机窄屏有置顶时，直达也缩为圆形图标按钮。直达为 200px 浮层，展开态通常贴直达按钮右缘向上打开，手机有置顶时贴底栏右缘，桌面收起态从侧栏右侧（left 56px）弹出。设置浮层在桌面收起时同样从侧栏右侧弹出。
 - 输入框有文字时，Claude/Antigravity/Codex 的 R 在末尾追加 `/refine-prompt` / `/refine-prompt` / `$refine-prompt` 并保留焦点（会话页与新建页同一逻辑，新建页的 R 在输入框右下、发送键上方）；手机替换缓存时间槽位，Kimi 暂无确切 skill 语法而隐藏。
 
@@ -92,7 +92,7 @@ node frontend/scripts/smoke-ws.mjs  # 需后端；会创建测试会话、批准
 
 ## 派单面板
 
-- 配置 Muse 的主机显示「派给 Muse」折叠表单。手机可从当前会话打开派单面板，提交纯文本简报、查看回执并进入 Muse 任务。Codex、Antigravity 和 Claude Code 会话的面板可按项目保存自动派单开关。
+- 配置 Muse 的主机上，Codex、Antigravity 和 Claude Code 会话可在派单面板按项目保存自动派单开关，并从派单详情打开 Muse 回执。
 
 - 主体与近 7 天历史卡片统一标题字号、水平边距和标题高度，卡片之间保留 12px 间距；没有派单时只在主体卡片内显示一次空状态。历史仍默认折叠，展开后才加载。
 
@@ -104,7 +104,7 @@ node frontend/scripts/smoke-ws.mjs  # 需后端；会创建测试会话、批准
 - Antigravity 通过 Swarm 启动的子代理作为独立节点接到派单人，显示子代理名称、实际模型（如「Opus 5.5 · High」）、状态与已知耗时。Swarm 和内环的执行卡片及连线按实际模型家族配色，Opus 为橙色，Hydrogen 为紫色，Sonnet、Neon、Argon、Carbon、Flash 与 G1 Pro 均有各自颜色。不同档位沿用同一家族的颜色，未知型号沿用 Antigravity 身份色。悬停可看完整模型 ID。
 - 派单按钮、手机徽章和拓扑共用 `/api/dispatches?limit=50&includeRunning=1`，浏览器页面可见时每 3 秒刷新，隐藏暂停、恢复立即刷新。慢请求不重叠，失败保留上次数据并重试。按钮按全局运行中任务着色，无运行中任务时恢复默认外观。Antigravity 的 Orchestrator 内环与 Swarm 沿用拓扑的执行模型颜色，多种颜色按扇区显示。拓扑显示期间每秒更新耗时。会话内「查看派单」独立查询 `?parent=`，有派单、后台任务或 Antigravity 正在跑主回合时每 3 秒刷新，其余每 30 秒。见 [dispatch-polling.ts](src/dispatch-polling.ts)。
 - 图中仅显示运行中及结束 30 分钟内派单；结束时间可由 startedAt + elapsedS 推算，lost 无结束时间用本次首次观察计时，其他结束时间不明者不显示。不读取或清理本机派单目录。
-- Muse（`muse`）和 Grok Bot（`grok-bot`）作为云端执行端，有运行中或近期派单时才占拓扑位置。`DISPATCHED` 显示为「已派发」，近期交付使用完成连线，并按结束时间进入 7 天历史。详情有可解析且无空白或控制字符的绝对 HTTP(S) `externalUrl` 时可在新标签打开云端页面，有验收结果时才显示验收徽标。
+- Muse（`muse`）和 Grok Bot（`grok-bot`）作为云端执行端，有运行中或近期派单时才占拓扑位置。`DISPATCHED` 显示为「已派发」，近期交付使用完成连线，并按结束时间进入 7 天历史。详情有可解析且无空白或控制字符的绝对 HTTP(S) `externalUrl` 时，Muse 会话按上述规则在原生弹窗或外链中打开，其他云端页面在新标签打开。有验收结果时才显示验收徽标。
 - 连线运行中为 `flow`，结束 10 分钟内（含边界）为 `finish`，之后为 `idle` 灰色；子 agent 独立按自身 `lastActivityAt` 判断，运行中不受时间影响。`FINISHED_WIRE_MS` 与卡片 30 分钟窗口 `RECENT_DISPATCH_MS` 分开。
 - 详情原文默认前 5 行，可展开；过程复用历史时间线，原生记录不可读退回 stdout 尾部。结束显示 summary、STATUS/ACCEPT、可用 credits 与只复制的续接命令；下方近 7 天结束历史每页 20 单，见 [DispatchDetail.tsx](src/components/DispatchDetail.tsx)、[DispatchHistory.tsx](src/components/DispatchHistory.tsx)。
 - 拓扑、历史和详情复用暖纸／C1 暖深灰令牌与执行端身份色。窄拓扑用圆点显示节点状态，宽拓扑显示状态胶囊。历史行显示执行端图标、短模型名、结果和等宽耗时，详情以身份色标记执行端。

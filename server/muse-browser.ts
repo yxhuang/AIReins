@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { WebSocket } from "ws";
 import { findWindowsChrome } from "./app-window.js";
-import { MuseError, museConversationUrl } from "./muse-dispatch.js";
+import { MUSE_ORIGIN as ORIGIN, museConversationUrl } from "../shared/muse-dispatch.js";
+import { MuseError } from "./muse-dispatch.js";
 
-const ORIGIN = "https://muse.ai";
 type Json = Record<string, any>;
 
 interface MusePageState {
@@ -116,6 +116,8 @@ async function connect(profile: string): Promise<Browser | undefined> {
   });
 }
 
+const launching = new Map<string, Promise<Browser>>();
+
 async function openBrowser(profile: string, visible = false): Promise<Browser> {
   if (!museProfilePath(profile)) throw new MuseError("unavailable");
   try {
@@ -138,6 +140,21 @@ async function openBrowser(profile: string, visible = false): Promise<Browser> {
     }
     await pause(1_000);
   }
+  // Share Chrome startup while each caller owns its CDP connection.
+  const pending = launching.get(profile);
+  if (pending) {
+    await pending;
+    const started = await connect(profile);
+    if (!started) throw new MuseError("unavailable");
+    return started;
+  }
+  const startup = launchBrowser(profile, visible);
+  launching.set(profile, startup);
+  try { return await startup; }
+  finally { launching.delete(profile); }
+}
+
+async function launchBrowser(profile: string, visible: boolean): Promise<Browser> {
   const chrome = findWindowsChrome();
   if (!chrome) throw new MuseError("unavailable");
   const windowsProfile = `C:\\${profile.slice("/mnt/c/".length).replaceAll("/", "\\")}`;
@@ -145,6 +162,7 @@ async function openBrowser(profile: string, visible = false): Promise<Browser> {
     const child = spawn(chrome, [
       `--user-data-dir=${windowsProfile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
       "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions",
+      "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion",
       ...(visible ? [] : ["--headless"]), ORIGIN,
     ], { cwd: "/mnt/c", stdio: "ignore" });
     child.once("spawn", () => { child.unref(); resolve(); });
@@ -169,19 +187,16 @@ export async function openMuseLogin(profile: string): Promise<void> {
   } finally { browser.close(); }
 }
 
-export async function sendMusePrompt(profile: string, prompt: string): Promise<string> {
-  const browser = await openBrowser(profile);
+export async function sendMusePrompt(profile: string, prompt: string,
+  open: (profile: string) => Promise<Pick<Browser, "call" | "attach" | "evaluate" | "close">> = openBrowser): Promise<string> {
+  const browser = await open(profile);
   let attempted = false;
+  let targetId: string | undefined;
   try {
-    let target = await browser.museTarget();
-    if (!target) {
-      // Chrome can publish its debugging endpoint before the startup tab leaves about:blank.
-      await pause(550);
-      target = await browser.museTarget();
-    }
-    target ??= (await browser.call("Target.createTarget", { url: ORIGIN, background: true })).targetId;
+    const target = (await browser.call("Target.createTarget", { url: ORIGIN, background: true })).targetId;
     if (typeof target !== "string") throw new MuseError("unavailable");
-    const tab = await browser.attach(target);
+    targetId = target;
+    const tab = await browser.attach(targetId);
     let focused = false;
     const readyBy = Date.now() + 15_000;
     while (!focused && Date.now() < readyBy) {
@@ -208,6 +223,7 @@ export async function sendMusePrompt(profile: string, prompt: string): Promise<s
     if (error instanceof MuseError) throw error;
     throw new MuseError(attempted ? "unverified" : "unavailable");
   } finally {
+    if (targetId) await browser.call("Target.closeTarget", { targetId }).catch(() => {});
     browser.close();
   }
 }

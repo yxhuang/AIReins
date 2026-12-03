@@ -6,7 +6,12 @@ export interface MuseReceipt {
   url?: string;
 }
 
-export function museRequestKey(): string {
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-  return `${stamp}-${crypto.randomUUID()}`;
+export const MUSE_ORIGIN = "https://muse.ai";
+
+export function museConversationUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.origin !== MUSE_ORIGIN || url.username || url.password) return;
+    return url.origin + url.pathname;
+  } catch { /* Only use a verified first-party conversation link. */ }
 }

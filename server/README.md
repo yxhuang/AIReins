@@ -373,11 +373,11 @@ Claude 额外固定返回四个字段；未显式覆盖时的初始形状如下�
 
 ### Muse 派单
 
-家里主机在 WSL 中使用 Muse 时，从仓库根目录运行 `npm run muse:setup -- '/mnt/c/Users/<Windows user>/AppData/Local/AIReins-Muse'`。它打开独立 Chrome 窗口并写入权限为 0600 的 `~/.workbench/muse.json`。在该窗口完成首次登录。以后需重新登录时运行 `npm run muse:setup`。Chrome 使用独立用户数据目录和随机 loopback 调试端口，派单优先复用专用窗口里已有的 Muse 标签页，窗口关闭后由下一次派单按需在后台启动浏览器。关闭或睡眠的主机须先恢复在线。
+家里主机在 WSL 中使用 Muse 时，从仓库根目录运行 `npm run muse:setup -- '/mnt/c/Users/<Windows user>/AppData/Local/AIReins-Muse'`。它打开独立 Chrome 窗口并写入权限为 0600 的 `~/.workbench/muse.json`。在该窗口完成首次登录。以后需重新登录时运行 `npm run muse:setup`。Chrome 使用独立用户数据目录和随机 loopback 调试端口。派单会复用运行中的专用 Chrome，浏览器关闭后按需启动无头 Chrome。关闭或睡眠的主机须先恢复在线。
 
-- 手机通过现有 Tailscale 入口打开派单面板并选择「派给 Muse」。表单仅提交任务简报，建议写清任务、交付物和验收条件。当前会话作为工单来源。开启「允许此项目的会话自动向 Muse 提交公开、非敏感任务」后，Codex、Antigravity 和 Claude Code 会话可调用 `aireins_muse`。该设置按工作树主目录或会话工作目录保存，初始关闭，关闭后立即拒绝新的自动派单。已在运行的旧 worker 需要在下一次启动或续接时加载工具。
+- 在派单面板开启「允许此项目的会话自动向 Muse 提交公开、非敏感任务」后，Codex、Antigravity 和 Claude Code 会话可调用 `aireins_muse`。该设置按工作树主目录或会话工作目录保存，初始关闭，关闭后立即拒绝新的自动派单。已在运行的旧 worker 需要在下一次启动或续接时加载工具。
 - `GET /api/meta` 的 `museDispatch` 表示此主机已配置接入。`GET /api/muse?sessionId=…` 读取项目开关，`PUT` 设置 `{enabled:boolean}`，`POST` 提交 `{key,prompt}`，会话 ID 可省略。现有 Host、Origin 和 Tailscale 身份校验覆盖这些入口。`POST /api/muse/tool` 只接受由本机 worker 持有当前会话令牌的请求，复用同一队列；会话只能查询自己派出的工单。工具和审批配置随启动参数或 ACP 会话传递。
-- `GET /api/muse?runId=…` 返回提交回执。状态包括正在提交、已提交、需登录、浏览器不可用和无法确认。相同请求键和简报只提交一次，进程中断或页面回执不确定时不会自动重发。网页出现一条新增的简报消息后才记 `DISPATCHED`。结果在 Muse 链接中查看。Muse 使用共同聊天页时，链接打开该聊天页。派单面板沿用现有工单格式，刷新后可核对终态。
+- `GET /api/muse?runId=…` 返回提交回执。状态包括正在提交、已提交、需登录、浏览器不可用和无法确认。相同请求键和简报只提交一次，进程中断或页面回执不确定时不会自动重发。网页出现一条新增的简报消息后才记 `DISPATCHED`。派单为每次提交新建后台 Muse 标签页，并在成功或失败后关闭。派单详情里的链接原生打开 Muse 会话。Muse 使用共同聊天页时，链接打开该聊天页。派单面板沿用现有工单格式，刷新后可核对终态。
 - 工具入参限制为纯文本简报，不附带附件、聊天历史或凭据。付款、发邮件等动作仍按 Muse 的审批处理。
 
 ### 派单只读接口
@@ -1169,6 +1169,11 @@ Claude、Codex、Kimi 和 Antigravity 的已关联会话，以本机原生存档
 - Claude 执行端自身的 `session` 纳入原生子代理候选，其子代理附带 `parent.runId` 指向该派单，继续归属外层 Codex/Kimi 主树。既有 Claude 主会话子代理扫描规则保持。
 - 回归：`server/dispatches-claude-runtime.test.ts` 使用伪造 run 目录和合成 Codex 父 ID，核对三棵主树、Claude 派单/子代理归属、标题、详情、消息与历史。
 - Claude 真调用、续接与桌面/手机真机布局待用户确认。
+
+### delegate Antigravity 执行端（2026-12-02）
+
+- 目录正则支持 `YYYYMMDD-HHMMSS-antigravity-<name>`（`agent-env` 的 `delegate antigravity`，无头 `agy -p`）。列表、详情、日志与近 7 天历史同其他执行端；`session` 是 Antigravity 的 `conversation_id`。原生消息接口暂不读 Antigravity 会话，回落 stdout（JSON 结果）。它和 Antigravity 主会话原生子代理（`native: true`）分开显示。
+- 回归：`server/dispatches.test.ts` 用伪造 run 目录核对识别、名称与历史中的 Claude 父会话。
 
 ## 单会话彻底删除（2026-10-05）
 

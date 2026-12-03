@@ -9,7 +9,7 @@ import { useStore } from "../useStore";
 import { store } from "../store";
 import type { AntigravityRuntimeState } from "../types";
 import { DispatchDetail } from "./DispatchDetail";
-import { MuseDispatchForm } from "./MuseDispatchForm";
+import { fetchMuseSettings, setMuseAuto } from "../api";
 import { DispatchHistory, DispatchToolIcon } from "./DispatchHistory";
 import { DispatchOverviewContext } from "./DispatchOverview";
 
@@ -18,6 +18,31 @@ const selectTitles = (value: import("../store").Store) => value.sessions.map((se
   model: session.config?.model || effectiveFor(session, "model")?.value || null,
   title: sessionTitle(session, value.data.get(session.id)?.events),
 }));
+
+function MuseAutoSetting({ sessionId }: { sessionId: string }) {
+  const [settings, setSettings] = useState<{ auto: boolean; canAuto: boolean }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchMuseSettings(sessionId, controller.signal).then(setSettings).catch(() => {});
+    return () => controller.abort();
+  }, [sessionId]);
+  if (!settings?.canAuto) return null;
+  return <div className="dispatch-panel dispatch-muse-settings">
+    <label>
+      <input type="checkbox" checked={settings.auto} disabled={busy} onChange={async event => {
+        setBusy(true);
+        setError(false);
+        try { setSettings(await setMuseAuto(sessionId, event.target.checked)); }
+        catch { setError(true); }
+        finally { setBusy(false); }
+      }} />
+      <span>{t("ui.MuseDispatch.allow_auto")}</span>
+    </label>
+    {error && <p className="dispatch-error" role="alert">{t("ui.MuseDispatch.settings_error")}</p>}
+  </div>;
+}
 
 export function DispatchView({ terminalOpen = false }: { terminalOpen?: boolean }) {
   const route = useStore(() => window.location.hash);
@@ -89,7 +114,7 @@ export function DispatchView({ terminalOpen = false }: { terminalOpen?: boolean 
   return (
     <section className="dispatch-view" aria-label={t("ui.DispatchView.dispatch_flow")}>
       {error && <p className="dispatch-error" role="alert">{t("ui.DispatchView.failed_to_load_dispatches_will_retry_automatically_sentence", { p0: (error) })}</p>}
-      {museAvailable && <MuseDispatchForm key={currentId ?? ""} sessionId={currentId ?? undefined} />}
+      {museAvailable && currentId && <MuseAutoSetting key={currentId} sessionId={currentId} />}
       <section className="dispatch-panel" aria-label={t("ui.DispatchView.dispatch_topology")}>
         <div className="dispatch-panel-head"><strong>{t("ui.DispatchView.active_dispatches")}</strong>
           <span className="dispatch-panel-stat" data-status={running ? "running" : undefined}>{!overview ? t("ui.common.loading") : running ? t("ui.DispatchView.dispatches_running_trees", { p0: (running), p1: (dispatchTreeCount) }) : dispatchTreeCount ? t("ui.DispatchView.trees_recently_ended", { p0: (dispatchTreeCount) }) : t("ui.DispatchView.0_dispatches")}</span>

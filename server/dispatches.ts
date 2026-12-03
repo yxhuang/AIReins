@@ -10,7 +10,7 @@ import { HistoryIndex, mergeHistoryMessages, parseHistoryMessages, type HistoryM
 import { boundExternalMessages, NativeConversationReader } from "./native-conversation.js";
 import type { AgentKind, SessionRecord, SessionStatus } from "./types.js";
 
-const RUN_ID = /^(\d{8})-(\d{6})-(codex|kimi|copilot|claude|muse|grok-bot)-(.*)$/u;
+const RUN_ID = /^(\d{8})-(\d{6})-(codex|kimi|copilot|claude|antigravity|muse|grok-bot)-(.*)$/u;
 const CHUNK_SIZE = 64 * 1024;
 const STATUSES = new Set(["running", "OK", "DISPATCHED", "TOOL_FAIL", "ACCEPT_FAIL", "TIMEOUT"]);
 

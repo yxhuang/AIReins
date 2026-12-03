@@ -1,17 +1,13 @@
 // Interface copy. Keep keys aligned with the other locale.
 const dictionary: Record<string, string> = {
-  "ui.MuseDispatch.title": "派给 Muse",
-  "ui.MuseDispatch.prompt": "任务简报（仅公开、非敏感内容）",
-  "ui.MuseDispatch.done_when": "写清要做什么、要交付什么、怎样算完成",
-  "ui.MuseDispatch.send": "提交派单",
   "ui.MuseDispatch.allow_auto": "允许此项目的会话自动向 Muse 提交公开、非敏感任务",
   "ui.MuseDispatch.running": "正在提交给 Muse…",
   "ui.MuseDispatch.sent": "Muse 已收到，打开云端查看进度。",
   "ui.MuseDispatch.login": "请在主机上的 Muse 专用浏览器重新登录。",
   "ui.MuseDispatch.unavailable": "Muse 浏览器或输入框不可用，任务尚未提交。",
   "ui.MuseDispatch.unverified": "无法确认 Muse 是否收到。请先核对云端任务，避免重复提交。",
-  "ui.MuseDispatch.request_error": "未收到派单回执。可点提交重试当前请求。",
   "ui.MuseDispatch.settings_error": "未能保存此项目的 Muse 自动派单设置。",
+  "ui.DispatchDetail.open_in_muse": "在 Muse 中打开",
   "ui.RecoverableLazy.failed": "无法加载{panel}",
   "ui.RecoverableLazy.loading": "正在加载{panel}…",
   "ui.RecoverableLazy.retry": "重试",

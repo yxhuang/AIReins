@@ -20,6 +20,7 @@ const { isInlineSvg, isLoopbackUrl, partitionPages, pageRenderMode } = await imp
 const { fetchPageHealth } = await import("../src/api.ts");
 const { Store } = await import("../src/store.ts");
 const { LauncherPinnedLinks } = await import("../src/components/LauncherMenu.tsx");
+const { handleMuseLinkClick, isMuseUrl, musePopupFeatures } = await import("../src/muse-window.ts");
 
 let pass = 0;
 const t = async (name, fn) => {
@@ -46,15 +47,65 @@ await t("直达置顶：只接受 true，依列表顺序最多两个，Grok Bot 
   assert.match(renderPins([{ name: "No icon", url: "https://example.com", pinned: true }]), /<svg/, "无图标的置顶链接仍有通用图标");
 });
 
-await t("Muse 置顶在支持的主机打开派单浮窗，其他置顶链接保持外链", () => {
-  const muse = { name: "Muse", url: "https://muse.ai/", pinned: true };
-  const other = { name: "Unrelated", url: "https://muse.ai.example.com/", pinned: true };
-  const html = renderToStaticMarkup(React.createElement(LauncherPinnedLinks, {
-    links: [muse, other], onNavigate() {}, onMuse() {}, museDialogId: "muse-composer", museOpen: true,
-  }));
-  assert.match(html, /<button [^>]*aria-haspopup="dialog"[^>]*aria-expanded="true"[^>]*aria-controls="muse-composer"/);
-  assert.doesNotMatch(html, /href="https:\/\/muse\.ai\/"/);
-  assert.match(html, /<a [^>]*href="https:\/\/muse\.ai\.example\.com\/"/);
+const museUrl = "https://muse.ai/chat/task?ignore=1#ignore";
+const primaryClick = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+const wideScreen = { availWidth: 1920, availHeight: 1040, availLeft: -1920, availTop: 24 };
+
+await t("Muse opens a right-aligned popup and prevents the link after opening it", () => {
+  const opener = {};
+  const events = [];
+  const popup = { opener, focus() {
+    assert.equal(this.opener, null);
+    events.push("focus");
+  } };
+  const win = {
+    screen: wideScreen,
+    matchMedia: () => ({ matches: false }),
+    open(...args) {
+      assert.deepEqual(args, ["https://muse.ai/chat/task", "aireins-muse", "popup=yes,width=784,height=1040,left=-784,top=24"]);
+      events.push("open");
+      return popup;
+    },
+  };
+  assert.equal(isMuseUrl(museUrl), true);
+  assert.equal(handleMuseLinkClick({ ...primaryClick, preventDefault: () => events.push("preventDefault") }, museUrl, win), true);
+  assert.deepEqual(events, ["open", "focus", "preventDefault"]);
+});
+
+await t("Muse keeps native link behavior for blocked popups, modified clicks and mobile layouts", () => {
+  let opens = 0;
+  const win = { screen: wideScreen, matchMedia: () => ({ matches: false }), open() { opens++; return null; } };
+  const event = { ...primaryClick, preventDefault: () => assert.fail("The link should keep its default action") };
+  assert.equal(handleMuseLinkClick(event, museUrl, win), false);
+  assert.equal(opens, 1);
+  for (const change of [{ button: 1 }, { button: 2 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+    assert.equal(handleMuseLinkClick({ ...event, ...change }, museUrl, win), false);
+  }
+  for (const query of ["(max-width: 720px)", "(pointer: coarse)"]) {
+    const mobile = { ...win, matchMedia: value => ({ matches: value === query }) };
+    assert.equal(handleMuseLinkClick(event, museUrl, mobile), false);
+  }
+  assert.equal(opens, 1);
+});
+
+await t("Muse rejects other origins and credentials, and handles missing screen dimensions", () => {
+  const win = {
+    screen: wideScreen,
+    matchMedia: () => ({ matches: false }),
+    open: () => assert.fail("An invalid URL should never open"),
+  };
+  const event = { ...primaryClick, preventDefault: () => assert.fail("The link should keep its default action") };
+  for (const url of ["http://muse.ai/", "https://muse.ai.example.com/", "https://muse.ai:444/", "https://user:secret@muse.ai/"]) {
+    assert.equal(isMuseUrl(url), false);
+    assert.equal(handleMuseLinkClick(event, url, win), false);
+  }
+  for (const value of [undefined, 0, -1, NaN, Infinity]) {
+    for (const dimension of ["availWidth", "availHeight"]) {
+      assert.equal(musePopupFeatures({ screen: { ...wideScreen, [dimension]: value } }), "popup=yes,width=784,height=800,left=0,top=0");
+    }
+  }
+  assert.equal(musePopupFeatures({ screen: { availWidth: 900, availHeight: 400 } }), "popup=yes,width=784,height=500,left=116,top=0");
+  assert.equal(musePopupFeatures({ screen: { availWidth: 740, availHeight: 600 } }), "popup=yes,width=740,height=600,left=0,top=0");
 });
 
 const AI_USAGE = {

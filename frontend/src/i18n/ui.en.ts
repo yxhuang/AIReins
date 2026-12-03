@@ -1,17 +1,13 @@
 // Interface copy. Keep keys aligned with the other locale.
 const dictionary: Record<string, string> = {
-  "ui.MuseDispatch.title": "Send to Muse",
-  "ui.MuseDispatch.prompt": "Task brief (public, non-sensitive material only)",
-  "ui.MuseDispatch.done_when": "Specify the task, deliverable, and what counts as done",
-  "ui.MuseDispatch.send": "Submit dispatch",
   "ui.MuseDispatch.allow_auto": "Allow sessions in this project to send public, non-sensitive tasks to Muse automatically",
   "ui.MuseDispatch.running": "Submitting to Muse…",
   "ui.MuseDispatch.sent": "Muse received the task. Open it in Muse to check progress.",
   "ui.MuseDispatch.login": "Sign in again in the dedicated Muse browser on the host.",
   "ui.MuseDispatch.unavailable": "The Muse browser or composer is unavailable. The task was not submitted.",
   "ui.MuseDispatch.unverified": "Muse receipt could not be confirmed. Check Muse before sending the task again.",
-  "ui.MuseDispatch.request_error": "The receipt did not arrive. Submit again to retry the same request.",
   "ui.MuseDispatch.settings_error": "Could not save this project’s automatic Muse dispatch setting.",
+  "ui.DispatchDetail.open_in_muse": "Open in Muse",
   "ui.RecoverableLazy.failed": "Could not load {panel}",
   "ui.RecoverableLazy.loading": "Loading {panel}…",
   "ui.RecoverableLazy.retry": "Retry",

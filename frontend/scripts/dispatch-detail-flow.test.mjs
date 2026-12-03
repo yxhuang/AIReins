@@ -17,6 +17,12 @@ for (const url of ['https://example.com/run', 'http://example.com/run']) {
   assert.match(html, /class="dispatch-badge finished">[^<]*已派发<\/span>/);
   assert.doesNotMatch(html, /验收/);
 }
+assert.ok(renderCloud('https://muse.ai/chat/task?ignore=1#ignore').includes(
+  '<a class="btn" href="https://muse.ai/chat/task" target="_blank" rel="noopener noreferrer">在 Muse 中打开</a>',
+));
+assert.ok(renderCloud('https://muse.ai.example.test/task').includes(
+  '<a class="btn" href="https://muse.ai.example.test/task" target="_blank" rel="noopener noreferrer">打开云端页面</a>',
+));
 assert.match(renderCloud(null, 'OK ← test'), /验收 OK/);
 for (const url of ['javascript:alert(1)', 'file:///tmp/run', 'https://', 'https:///example.com', '//example.com',
   'https://exa\tmple.com/', 'https://example.com/a b', 42, null, undefined]) {

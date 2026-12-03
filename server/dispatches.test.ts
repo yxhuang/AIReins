@@ -277,6 +277,17 @@ try {
   const history = await listDispatchHistory(null, cloudRoot, Date.parse("2026-10-01T13:00:00Z"));
   assert.deepEqual(history.dispatches.filter((item) => item.status === "DISPATCHED").map((item) => item.runId).sort(), cloudIds.sort());
 
+  const agyRoot = join(root, "agy-runs");
+  await mkdir(agyRoot);
+  const agyId = "20261202-120000-antigravity-review-rules";
+  await fixture(agyId, { "run.json": { schema: 1, tool: "antigravity", status: "OK", pid: deadPid, session: "f46c9842-4188-4892-b316-97521fd81595",
+    parent: { agent: "claude", sessionId: "claude-parent", entrypoint: "cli" }, startedAt: "2026-12-02T12:00:00Z", endedAt: "2026-12-02T12:01:00Z" } }, agyRoot);
+  const agyDetail = await getDispatch(agyId, agyRoot);
+  assert.equal(agyDetail?.tool, "antigravity", "delegate antigravity 的派单目录被识别");
+  assert.equal(agyDetail?.name, "review-rules");
+  assert.deepEqual((await listDispatchHistory(null, agyRoot, Date.parse("2026-12-02T13:00:00Z"))).dispatches
+    .map((item) => [item.runId, item.tool, item.parent?.agent]), [[agyId, "antigravity", "claude"]]);
+
   const invalidUrls = ["javascript:alert(1)", "file:///tmp/run", "https://", "https:///example.com",
     "https://exa\tmple.com/", "https://example.com/a b", "https://example.com/\u0000run", 42, null];
   for (const [index, externalUrl] of invalidUrls.entries()) {

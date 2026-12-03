@@ -1,4 +1,3 @@
-import type { MuseReceipt } from "../../shared/muse-dispatch.js";
 import { getLocale, localizeServerData, t } from "./i18n";
 import type { ApiEnvelope, CommandInfo, DirectoryListing, HistoryListData, HistoryMessagesPage, MetaInfo, PageHealth, PageManifest, SessionConfig, SessionRecord, ShellKind, Snapshot, SnapshotPreflight, StorageCleanResult, StorageStats, TerminalInfo, WorkbenchPrefs } from "./types";
 import type { AgentKind, SessionOrganizationPatch } from "./types";
@@ -96,8 +95,8 @@ export function openWorkPathInSystem(target: import("./types").WorkFileTarget, a
   return call("/api/fs/open-system", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(auto ? { ...target, auto } : target) });
 }
 
-function musePath(sessionId?: string) {
-  return sessionId ? `/api/muse?sessionId=${encodeURIComponent(sessionId)}` : "/api/muse";
+function musePath(sessionId: string) {
+  return `/api/muse?sessionId=${encodeURIComponent(sessionId)}`;
 }
 
 export function fetchMuseSettings(sessionId: string, signal: AbortSignal): Promise<{ auto: boolean; canAuto: boolean }> {
@@ -108,16 +107,6 @@ export function setMuseAuto(sessionId: string, enabled: boolean): Promise<{ auto
   return call(musePath(sessionId), {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
   });
-}
-
-export function submitMuseDispatch(sessionId: string | undefined, key: string, prompt: string): Promise<MuseReceipt> {
-  return call(musePath(sessionId), {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, prompt }),
-  });
-}
-
-export function fetchMuseReceipt(runId: string, signal: AbortSignal): Promise<MuseReceipt> {
-  return call(`/api/muse?runId=${encodeURIComponent(runId)}`, { signal });
 }
 
 export function fetchDispatches(signal?: AbortSignal): Promise<import("./types").DispatchOverview> {
