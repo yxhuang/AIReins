@@ -14,6 +14,9 @@ const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 function harness({
   agent = "antigravity",
   resumeSessionId,
+  modelOptions = ["gemini-4-carbon", "gemini-3.8-flash", "gemini-4-hydrogen", "orchestrator-carbon"],
+  modelCurrentValue = "gemini-4-carbon",
+  orchestratorRemovesThought = true,
   thoughtOptions = ["low", "medium", "high"],
   thoughtCurrentValue = "medium",
   modeOptions = ["default", "accept-edits", "auto", "plan"],
@@ -22,6 +25,9 @@ function harness({
 }: {
   agent?: "antigravity" | "kimi";
   resumeSessionId?: string;
+  modelOptions?: string[];
+  modelCurrentValue?: string;
+  orchestratorRemovesThought?: boolean;
   thoughtOptions?: string[] | null;
   thoughtCurrentValue?: string | null;
   modeOptions?: string[];
@@ -29,14 +35,16 @@ function harness({
   config?: DriverOptions["config"];
 } = {}) {
   const frames: any[] = [], events: any[] = [], metadata: any[] = [], commands: any[] = [], spawns: any[] = [], statuses: string[] = [];
+  const isThoughtlessModel = (model: string | null) =>
+    model === "orchestrator-carbon" || (orchestratorRemovesThought && model === "gemini-pro-orchestrator-neon");
   const values: Record<string, string | null> = {
-    model: "gemini-4-carbon",
-    ...(thoughtOptions === null ? {} : { thought_level: thoughtCurrentValue }),
+    model: modelCurrentValue,
+    ...(thoughtOptions === null || isThoughtlessModel(modelCurrentValue) ? {} : { thought_level: thoughtCurrentValue }),
     mode: modeCurrentValue,
   };
   const configOptions = () => Object.entries(values).flatMap(([id, currentValue]) => {
-    const opts = id === "model" ? ["gemini-4-carbon", "gemini-3.8-flash", "gemini-4-hydrogen", "orchestrator-carbon"]
-      : id === "thought_level" ? (values.model === "orchestrator-carbon" ? null : thoughtOptions)
+    const opts = id === "model" ? modelOptions
+      : id === "thought_level" ? (isThoughtlessModel(values.model) ? null : thoughtOptions)
       : modeOptions;
     if (!opts) return [];
     return [{
@@ -57,7 +65,7 @@ function harness({
     if (frame.id === undefined || !frame.method || frame.method === "session/prompt") return;
     if (frame.method === "session/set_config_option") {
       values[frame.params.configId] = frame.params.value;
-      if (frame.params.configId === "model" && frame.params.value === "orchestrator-carbon") delete values.thought_level;
+      if (frame.params.configId === "model" && isThoughtlessModel(frame.params.value)) delete values.thought_level;
     }
     queueMicrotask(() => receive({ id: frame.id, result: frame.method === "initialize" ? { protocolVersion: 1 }
       : { sessionId: resumeSessionId ?? "native-antigravity", configOptions: configOptions() } }));
@@ -199,6 +207,75 @@ assert.deepEqual(orchestrator.frames.filter(f => f.method === "session/set_confi
 assert.deepEqual(orchestrator.metadata.at(-1).config, { model: "orchestrator-carbon", permissionMode: "auto" });
 assert.ok(!orchestrator.driver.getConfigSchema().options.some(o => o.id === "effort"));
 await orchestrator.driver.stop();
+
+// 默认模型 gemini-pro-orchestrator-neon：新建自动选用（含/不含 thought_level），账号缺候选时平滑回落，续接保留原模型。
+const neonCatalog = ["gemini-4-neon", "gemini-pro-orchestrator-neon", "gemini-4-carbon"];
+for (const config of [{}, { model: "gemini-pro-orchestrator-neon", effort: "high", permissionMode: "auto" }]) {
+  const neonDefault = harness({ modelOptions: neonCatalog, modelCurrentValue: "gemini-4-neon", config });
+  await neonDefault.driver.start();
+  assert.deepEqual(neonDefault.frames.filter(f => f.method === "session/set_config_option").map(f => f.params), [
+    { sessionId: "native-antigravity", configId: "model", value: "gemini-pro-orchestrator-neon" },
+    { sessionId: "native-antigravity", configId: "mode", value: "auto" },
+  ]);
+  assert.deepEqual(neonDefault.metadata.at(-1).config, { model: "gemini-pro-orchestrator-neon", permissionMode: "auto" });
+  assert.equal(neonDefault.driver.getConfigSchema().options.find(o => o.id === "model")!.default, "gemini-pro-orchestrator-neon");
+  await neonDefault.driver.stop();
+
+  const neonWithEffort = harness({
+    modelOptions: neonCatalog,
+    modelCurrentValue: "gemini-4-neon",
+    orchestratorRemovesThought: false,
+    config,
+  });
+  await neonWithEffort.driver.start();
+  assert.deepEqual(neonWithEffort.frames.filter(f => f.method === "session/set_config_option").map(f => f.params), [
+    { sessionId: "native-antigravity", configId: "model", value: "gemini-pro-orchestrator-neon" },
+    { sessionId: "native-antigravity", configId: "thought_level", value: "high" },
+    { sessionId: "native-antigravity", configId: "mode", value: "auto" },
+  ]);
+  assert.deepEqual(neonWithEffort.metadata.at(-1).config, {
+    model: "gemini-pro-orchestrator-neon",
+    effort: "high",
+    permissionMode: "auto",
+  });
+  await neonWithEffort.driver.stop();
+}
+
+const neonAlreadyCurrent = harness({ modelOptions: neonCatalog, modelCurrentValue: "gemini-pro-orchestrator-neon" });
+await neonAlreadyCurrent.driver.start();
+assert.deepEqual(neonAlreadyCurrent.frames.filter(f => f.method === "session/set_config_option").map(f => f.params), [
+  { sessionId: "native-antigravity", configId: "mode", value: "auto" },
+], "CLI 当前已是默认模型时不重复下发 model");
+await neonAlreadyCurrent.driver.stop();
+
+const neonResumed = harness({
+  resumeSessionId: "existing-native-session",
+  modelOptions: neonCatalog,
+  modelCurrentValue: "gemini-4-neon",
+});
+await neonResumed.driver.start();
+assert.equal(neonResumed.metadata.at(-1).config.model, "gemini-4-neon", "续接未传模型时不覆盖原会话模型");
+assert.ok(!neonResumed.frames.some(f => f.method === "session/set_config_option"));
+await neonResumed.driver.stop();
+
+const neonMissing = harness({ config: { model: "gemini-pro-orchestrator-neon", effort: "high", permissionMode: "auto" } });
+await neonMissing.driver.start();
+assert.equal(neonMissing.metadata.at(-1).config.model, "gemini-4-carbon", "账号缺少默认模型时回落 CLI 默认模型");
+assert.deepEqual(neonMissing.frames.filter(f => f.method === "session/set_config_option").map(f => f.params), [
+  { sessionId: "native-antigravity", configId: "thought_level", value: "high" },
+  { sessionId: "native-antigravity", configId: "mode", value: "auto" },
+]);
+await neonMissing.driver.stop();
+
+const neonExplicitOther = harness({
+  modelOptions: neonCatalog,
+  modelCurrentValue: "gemini-4-neon",
+  config: { model: "gemini-4-carbon", effort: "high", permissionMode: "auto" },
+});
+await neonExplicitOther.driver.start();
+assert.equal(neonExplicitOther.metadata.at(-1).config.model, "gemini-4-carbon");
+assert.equal(neonExplicitOther.metadata.at(-1).config.effort, "high");
+await neonExplicitOther.driver.stop();
 
 for (const resumeSessionId of [undefined, "existing-native-session"]) {
   const explicit = harness({ resumeSessionId, config: { effort: "low", permissionMode: "plan" } });

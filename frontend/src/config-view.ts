@@ -11,15 +11,17 @@ export function sessionConfigOptions(
   return session.configSchema?.options ?? fallbackOptions;
 }
 
-/** 新建表单显式提交默认模式与档位，兼容尚未重启的服务端。 */
+const ANTIGRAVITY_DEFAULT_MODEL = "gemini-pro-orchestrator-neon";
+
+/** 新建表单显式提交默认模型、模式与档位，兼容尚未重启的服务端。 */
 export function newSessionConfig(agent: AgentKind): Partial<Record<ConfigOptionId, string>> {
   if (agent === "codex") return { permissionMode: "auto-review" };
   if (agent === "kimi") return { permissionMode: "auto" };
-  if (agent === "antigravity") return { effort: "high", permissionMode: "auto" };
+  if (agent === "antigravity") return { model: ANTIGRAVITY_DEFAULT_MODEL, effort: "high", permissionMode: "auto" };
   return {};
 }
 
-/** Antigravity 的 high 推理档位与 auto 审批受模型、账号及沙盒条件限制；meta 就绪后若无对应候选则回落 CLI 默认档位。 */
+/** Antigravity 的默认模型、high 推理档位与 auto 审批受账号及沙盒条件限制；meta 就绪后若无对应候选则回落 CLI 默认值。 */
 export function resolveNewSessionConfig(
   agent: AgentKind,
   configSel: Partial<Record<ConfigOptionId, string>>,
@@ -27,6 +29,10 @@ export function resolveNewSessionConfig(
 ): Partial<Record<ConfigOptionId, string>> {
   const cleaned = Object.fromEntries(Object.entries(configSel).filter(([, value]) => value));
   if (agent === "antigravity" && options.length > 0) {
+    if (cleaned.model === ANTIGRAVITY_DEFAULT_MODEL) {
+      const model = options.find((option) => option.id === "model");
+      if (!model?.values.some((item) => item.value === ANTIGRAVITY_DEFAULT_MODEL)) delete cleaned.model;
+    }
     const modelOptions = configOptionsForModel(options, cleaned.model);
     if (cleaned.effort === "high") {
       const effort = modelOptions.find((option) => option.id === "effort");

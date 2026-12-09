@@ -7,6 +7,7 @@ import { Store, store } from "../src/store.ts";
 import { insertFileMention, planFileMention, FilePanel, FileTabs } from "../src/components/FilePanel.tsx";
 import { SidebarActionMenu } from "../src/components/SidebarActionMenu.tsx";
 import { DirectoryBrowser, DirectoryContents } from "../src/components/DirectoryBrowser.tsx";
+import { DirectoryTable } from "../src/components/DirectoryTable.tsx";
 import { directoryBreadcrumbs, directoryEntryDate, directoryEntrySize, normalizeDirectoryPath, recentDirectoryPaths, sortedDirectoryEntries } from "../src/directory-path.ts";
 import { DispatchPanel } from "../src/components/DispatchPanel.tsx";
 import { FILE_WIDTH_OPTIONS } from "../src/components/SidePanelResize.tsx";
@@ -25,6 +26,7 @@ const sortedNames = (key, direction) => sortedDirectoryEntries(sortable, true, {
 assert.deepEqual(sortedNames("name", "asc"), ["dir2", "dir10", "file0", "file2", "file10", "unknown"]);
 assert.deepEqual(sortedNames("size", "desc"), ["dir2", "dir10", "file2", "file10", "file0", "unknown"]);
 assert.deepEqual(sortedNames("size", "asc"), ["dir2", "dir10", "file0", "file10", "file2", "unknown"]);
+assert.deepEqual(sortedNames("modifiedAt", "asc"), ["dir2", "dir10", "file2", "file0", "file10", "unknown"]);
 assert.deepEqual(sortedNames("modifiedAt", "desc"), ["dir10", "dir2", "file10", "file0", "file2", "unknown"]);
 assert.equal(sortedDirectoryEntries(sortable, false, { key: "name", direction: "asc" }).length, 2);
 assert.equal(JSON.stringify(sortable), originalOrder, "排序不修改原始接口结果");
@@ -96,6 +98,8 @@ next = insertFileMention(next.text, next.cursor, "b.ts");
 assert.equal(next.text, "查看 @a.ts @b.ts ");
 
 globalThis.React = React;
+const directoryTableHtml = renderToStaticMarkup(React.createElement(DirectoryTable, { listing: sortable, busy: false, onActivate() {} }));
+assert.match(directoryTableHtml, /aria-sort="descending"><button[^>]*aria-label="按修改日期排序"/);
 globalThis.window = { location: { hash: "#/" }, innerWidth: 1280 };
 const s = new Store();
 s.ensureLoaded = async () => {};

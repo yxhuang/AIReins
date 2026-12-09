@@ -72,6 +72,35 @@ function stubFetch(session, snapshotEvents = []) {
 
 // ============ 需求 1：claude model/effort 重启切换 ============
 
+await t("Antigravity 新建表单默认预选 Orchestrator (Neon) + high + auto，缺候选时回落 CLI 默认", async () => {
+  const initial = configView.newSessionConfig("antigravity");
+  assert.deepEqual(initial, { model: "gemini-pro-orchestrator-neon", effort: "high", permissionMode: "auto" });
+  const fullOptions = [
+    { id: "model", name: "模型", default: "gemini-pro-orchestrator-neon", mutable: true, values: [
+      { value: "gemini-4-neon", label: "Gemini 4 Neon" },
+      { value: "gemini-pro-orchestrator-neon", label: "Orchestrator (Neon)" },
+    ] },
+    { id: "effort", name: "推理强度", default: "high", mutable: true, values: [
+      { value: "low", label: "Low" },
+      { value: "high", label: "High" },
+    ] },
+    { id: "permissionMode", name: "审批模式", default: "auto", mutable: true, values: [
+      { value: "default", label: "Default" },
+      { value: "auto", label: "Auto" },
+    ] },
+  ];
+  assert.deepEqual(configView.resolveNewSessionConfig("antigravity", initial, fullOptions), initial);
+  const restrictedOptions = [
+    { id: "model", name: "模型", default: "gemini-4-carbon", mutable: true, values: [{ value: "gemini-4-carbon", label: "Gemini 4 Carbon" }] },
+    { id: "effort", name: "推理强度", default: "medium", mutable: true, values: [{ value: "medium", label: "Medium" }] },
+    { id: "permissionMode", name: "审批模式", default: "default", mutable: true, values: [{ value: "default", label: "Default" }] },
+  ];
+  assert.deepEqual(configView.resolveNewSessionConfig("antigravity", initial, restrictedOptions), {});
+  assert.deepEqual(configView.resolveNewSessionConfig("antigravity", { ...initial, model: "gemini-4-neon" }, fullOptions), {
+    model: "gemini-4-neon", effort: "high", permissionMode: "auto",
+  });
+});
+
 await t("会话配置候选优先于 meta，旧会话回落，空会话 schema 不回落", async () => {
   const fallback = [{ id: "effort", values: [{ value: "old", label: "Old" }], default: "old", mutable: true }];
   const options = [{ id: "effort", values: [{ value: "deep", label: "Deep" }], default: "deep", mutable: true }];

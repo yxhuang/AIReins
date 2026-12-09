@@ -153,6 +153,8 @@ const CONFIG_NAMES: Record<ConfigOptionId, string> = {
   permissionMode: "审批模式",
 };
 
+export const ANTIGRAVITY_DEFAULT_MODEL = "gemini-pro-orchestrator-neon";
+
 export function acpConfigSchemaFromOptions(configOptions: AcpConfigOption[], agent: "kimi" | "antigravity" = "kimi"): DriverConfigSchema {
   const ids = agent === "antigravity" ? { model: "model", thought_level: "effort", mode: "permissionMode" } as Record<string, ConfigOptionId> : KIMI_UNIFIED_IDS;
   return {
@@ -165,7 +167,8 @@ export function acpConfigSchemaFromOptions(configOptions: AcpConfigOption[], age
         label: value.name ?? String(value.value),
         ...(value.description ? { description: value.description } : {}),
       }]);
-      const preferred = id === "effort" && agent === "antigravity" ? "high"
+      const preferred = id === "model" && agent === "antigravity" ? ANTIGRAVITY_DEFAULT_MODEL
+        : id === "effort" && agent === "antigravity" ? "high"
         : id === "permissionMode" ? "auto" : undefined;
       return [{
         id,
@@ -347,7 +350,8 @@ export class AcpDriver extends BaseDriver {
     if (!this.nativeSessionId) throw new Error(`${this.label} 未返回 sessionId`);
     this.updateConfigOptions(result?.configOptions ?? []);
 
-    if (requestedConfig.model) await this.applyConfigOption("model", requestedConfig.model);
+    const model = this.startModel(requestedConfig.model);
+    if (model !== undefined) await this.applyConfigOption("model", model);
     const effort = this.startEffort(requestedConfig.effort);
     if (effort !== undefined) await this.applyConfigOption("effort", effort);
     const permissionMode = this.startPermissionMode(requestedConfig.permissionMode);
@@ -1327,6 +1331,16 @@ export class AcpDriver extends BaseDriver {
         source: this.kind,
       }];
     });
+  }
+
+  private startModel(requested: SessionConfig["model"]): string | undefined {
+    if (this.kind === "kimi") return requested || undefined;
+    if (requested && requested !== ANTIGRAVITY_DEFAULT_MODEL) return requested;
+    // 以账号实际候选为准，缺省模型不在当前账号清单内时沿用 CLI 默认模型。
+    const option = this.getConfigSchema().options.find((item) => item.id === "model");
+    const wantDefault = requested === ANTIGRAVITY_DEFAULT_MODEL || !this.resumeSessionId;
+    if (!wantDefault || !option?.values.some((item) => item.value === ANTIGRAVITY_DEFAULT_MODEL)) return undefined;
+    return this.config.model === ANTIGRAVITY_DEFAULT_MODEL ? undefined : ANTIGRAVITY_DEFAULT_MODEL;
   }
 
   private startEffort(requested: SessionConfig["effort"]): string | undefined {

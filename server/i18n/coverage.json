@@ -941,127 +941,127 @@
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 347,
+      "line": 350,
       "key": "server.message141",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 370,
+      "line": 374,
       "key": "server.message142",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 378,
+      "line": 382,
       "key": "server.message143",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 414,
+      "line": 418,
       "key": "server.message144",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 463,
+      "line": 467,
       "key": "server.message145",
       "category": "this.cancelQueuedPrompts"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 495,
+      "line": 499,
       "key": "server.message146",
       "category": "message"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 506,
+      "line": 510,
       "key": "server.message147",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 508,
+      "line": 512,
       "key": "server.message148",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 514,
+      "line": 518,
       "key": "server.message149",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 519,
+      "line": 523,
       "key": "server.message150",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 524,
+      "line": 528,
       "key": "server.message151",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 526,
+      "line": 530,
       "key": "server.message152",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 534,
+      "line": 538,
       "key": "server.message153",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 541,
+      "line": 545,
       "key": "server.message154",
       "category": "this.cancelQueuedPrompts"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 564,
+      "line": 568,
       "key": "server.message155",
       "category": "this.cancelQueuedPrompts"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 667,
+      "line": 671,
       "key": "server.message156",
       "category": "this.replyError"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 713,
+      "line": 717,
       "key": "server.message157",
       "category": "warning"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 724,
+      "line": 728,
       "key": "server.message158",
       "category": "protocolLimitations"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 733,
+      "line": 737,
       "key": "server.message159",
       "category": "this.cancelQueuedPrompts"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 1286,
+      "line": 1290,
       "key": "server.message160",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 1288,
+      "line": 1292,
       "key": "server.message161",
       "category": "Error"
     },
@@ -3685,43 +3685,43 @@
   "excluded": [
     {
       "file": "server/drivers/kimi.ts",
-      "line": 193,
+      "line": 196,
       "text": "[kimi probe] 保留 {p0}：{p1}",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 194,
+      "line": 197,
       "text": "无效 sessionId",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 207,
+      "line": 210,
       "text": "匹配目录数量 {p0}",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 212,
+      "line": 215,
       "text": "状态或 wire 路径含软链",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 215,
+      "line": 218,
       "text": "state.id 不匹配",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 220,
+      "line": 223,
       "text": "wire 含对话或非探测记录",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 225,
+      "line": 228,
       "text": "index-dirty 含软链",
       "reason": "日志或启动诊断，不发送到前端"
     },

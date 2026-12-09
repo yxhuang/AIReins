@@ -615,8 +615,23 @@ await t("新建页：默认 Antigravity、四家顺序、切换目录保留显�
   });
 });
 
-await t("新建页：Antigravity 预选 High 与 Auto，随候选变化过滤，允许手动切换与跟随配置", async () => {
-  const model = { id: "model", values: [{ value: "runtime-model", label: "Runtime model" }, { value: "orchestrator-model", label: "Orchestrator model" }], default: "runtime-model", mutable: true };
+await t("新建页：Antigravity 预选 Orchestrator (Neon)、High 与 Auto，随候选变化过滤，允许手动切换与跟随配置", async () => {
+  const model = {
+    id: "model",
+    values: [
+      { value: "runtime-model", label: "Runtime model" },
+      { value: "gemini-pro-orchestrator-neon", label: "Orchestrator (Neon)" },
+      { value: "orchestrator-model", label: "Orchestrator model" },
+    ],
+    default: "runtime-model",
+    mutable: true,
+  };
+  const restrictedModel = {
+    id: "model",
+    values: [{ value: "runtime-model", label: "Runtime model" }, { value: "orchestrator-model", label: "Orchestrator model" }],
+    default: "runtime-model",
+    mutable: true,
+  };
   const effort = {
     id: "effort",
     values: [{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }],
@@ -632,15 +647,20 @@ await t("新建页：Antigravity 预选 High 与 Auto，随候选变化过滤，
     await finishNewCreate();
     return f.calls[0].config;
   };
+  const expectedFull = { model: "gemini-pro-orchestrator-neon", effort: "high", permissionMode: "auto" };
   for (const meta of [null, metadata([]), metadata([model, effort, mode])]) {
     await withNewForm({ cwd: "/project", meta }, async f => {
-      assert.deepEqual(pills(f).selected, { effort: "high", permissionMode: "auto" });
-      assert.deepEqual(await submit(f), { effort: "high", permissionMode: "auto" });
+      assert.deepEqual(pills(f).selected, expectedFull);
+      assert.deepEqual(await submit(f), expectedFull);
     });
   }
-  await withNewForm({ cwd: "/project", meta: null }, async f => {
+  await withNewForm({ cwd: "/project", meta: metadata([restrictedModel, effort, mode]) }, async f => {
     assert.deepEqual(pills(f).selected, { effort: "high", permissionMode: "auto" });
-    store.meta = metadata([model, { ...effort, values: effort.values.slice(0, 2) }, { ...mode, values: [mode.values[0]] }]);
+    assert.deepEqual(await submit(f), { effort: "high", permissionMode: "auto" });
+  });
+  await withNewForm({ cwd: "/project", meta: null }, async f => {
+    assert.deepEqual(pills(f).selected, expectedFull);
+    store.meta = metadata([restrictedModel, { ...effort, values: effort.values.slice(0, 2) }, { ...mode, values: [mode.values[0]] }]);
     assert.deepEqual(pills(f).selected, {});
     assert.equal(await submit(f), undefined);
   });
@@ -652,6 +672,10 @@ await t("新建页：Antigravity 预选 High 与 Auto，随候选变化过滤，
       return { main: rendered.props.main, perm: rendered.props.perm.group };
     } finally { sub.dispose(); }
   };
+  await withNewForm({ cwd: "/project", meta: metadata([model, effort, mode]) }, async f => {
+    assert.equal(menus(f).main.find(m => m.group.id === "model").text, "Orchestrator (Neon)", "旧后端 default=runtime-model 时新建胶囊仍显示预选 Orchestrator (Neon)");
+    assert.equal(menus(f).main.find(m => m.group.id === "effort").text, "High", "旧后端 default=medium 时新建胶囊仍显示预选 High");
+  });
   await withNewForm({ cwd: "/project", meta: metadata([model]) }, async f => {
     pills(f).onChange(previous => ({ ...previous, model: "runtime-model" }));
     assert.deepEqual(pills(f).selected, { model: "runtime-model" });
@@ -676,15 +700,15 @@ await t("新建页：Antigravity 预选 High 与 Auto，随候选变化过滤，
     f.agent("claude").props.onClick();
     assert.deepEqual(pills(f).selected, {});
     f.agent("antigravity").props.onClick();
-    assert.deepEqual(pills(f).selected, { effort: "high", permissionMode: "auto" });
+    assert.deepEqual(pills(f).selected, expectedFull);
     assert.ok(menus(f).perm.items.some(item => item.value === "plan"));
     menus(f).main.find(m => m.group.id === "effort").group.onSelect("low");
     menus(f).perm.onSelect("plan");
-    assert.deepEqual(await submit(f), { effort: "low", permissionMode: "plan" });
+    assert.deepEqual(await submit(f), { model: "gemini-pro-orchestrator-neon", effort: "low", permissionMode: "plan" });
   });
   await withNewForm({ cwd: "/project", meta: metadata([model, effort, mode]) }, async f => {
     menus(f).perm.onSelect("default");
-    assert.deepEqual(await submit(f), { effort: "high", permissionMode: "default" });
+    assert.deepEqual(await submit(f), { model: "gemini-pro-orchestrator-neon", effort: "high", permissionMode: "default" });
   });
 });
 

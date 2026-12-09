@@ -26,7 +26,7 @@ export function DirectoryTable({ listing, busy, onActivate, onMenu }: {
     const entry = folder ?? listing.files?.find(entry => entry.path === row.dataset.path);
     return entry ? { entry, folder: Boolean(folder), row } : null;
   };
-  const [sort, setSort] = useState<DirectorySort>({ key: "name", direction: "asc" });
+  const [sort, setSort] = useState<DirectorySort>({ key: "modifiedAt", direction: "desc" });
 
   useLayoutEffect(() => {
     for (const [folder, entries] of [[true, listing.dirs], [false, listing.files ?? []]] as const) {
