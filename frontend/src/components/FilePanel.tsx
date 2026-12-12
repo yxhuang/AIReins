@@ -293,7 +293,7 @@ export function FilePanel({ onClose: closeRight, tabId: ownTabId }: { onClose: (
   const [sourcePath, setSourcePath] = useState<string | null>(null);
   const [width, setWidth] = useSidePanelWidth(FILE_WIDTH_OPTIONS);
   const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
-  const [notice, setNotice] = useState<{ path: string; copied: boolean | null; reason: string | null } | null>(null);
+  const [notice, setNotice] = useState<{ path: string; copied: boolean | null; reason: string | null; sessionId?: string | null } | null>(null);
   const taildrop = useStore(value => value.meta?.capabilities.taildrop === true);
   const folderTaildrop = useStore(value => value.meta?.capabilities.folderTaildrop === true);
   const systemOpen = useStore(value => value.meta?.capabilities.systemOpen === true);
@@ -369,7 +369,7 @@ export function FilePanel({ onClose: closeRight, tabId: ownTabId }: { onClose: (
     } });
     menuItems.push({ id: "new-tab", icon: "plus", label: t("ui.FilePanel.open_in_a_new_tab"), onSelect: () => {
       setSendMenu(null); setNotice(null);
-      store.openFileTab({ path: menu.target.path, root: menu.target.root, folder: menu.folder });
+      store.openFileTab({ ...menu.target, folder: menu.folder });
     } });
     if (systemOpen) menuItems.push({ id: "open-system", icon: menu.folder ? "folder" : "open", label: t(menu.folder ? "ui.FilePanel.open_in_file_manager" : "ui.FilePanel.open_with_default"), onSelect: () => {
       setSendMenu(null);
@@ -414,7 +414,7 @@ export function FilePanel({ onClose: closeRight, tabId: ownTabId }: { onClose: (
         {markdown && viewToggle}
         {visible && markdown && preview.file?.text !== undefined && <MarkdownReadingToggle theme={readingTheme} />}
         <button type="button" className="btn chrome-icon-btn panel-icon-button panel-collapse" aria-label={t("ui.FilePanel.collapse_file_panel")} title={t("ui.common.collapse_panel")} onClick={onClose}><PanelRightIcon /></button>
-        {hasTab && notice && <div className="file-notice">
+        {hasTab && notice && (notice.sessionId === undefined || notice.sessionId === (session?.id ?? null)) && <div className="file-notice">
           <div className="file-notice-message" role="status">
             {notice.reason && <p>{notice.reason}</p>}
             {notice.copied !== null && <p>{notice.copied ? t("ui.FilePanel.path_copied") : <>{t("ui.FilePanel.cannot_copy_automatically_copy_manually")}<span className="mono">{notice.path}</span></>}</p>}
@@ -429,12 +429,12 @@ export function FilePanel({ onClose: closeRight, tabId: ownTabId }: { onClose: (
         onPathChange={path => store.setFileDirectory(path, tabId)}
         onBrowseHistory={path => store.navigateHistory(path)}
         onSelectFile={path => {
-          setNotice(null);
-          const root = sessionDirectory() ?? session?.cwd ?? "/";
-          const open = () => store.openFileTab({ path, root, folder: false });
-          // 没有系统打开能力（远程）时不探测，保持同步开标签。
-          if (!systemOpen) open();
-          else void store.openUnpreviewableInSystem({ path, root, sessionId: session?.id }).then(done => { if (!done) open(); });
+          const target = { path, root: path.slice(0, path.lastIndexOf("/")) || "/", sessionId: session?.id };
+          const opening = systemOpen ? { path, copied: null, reason: t("ui.FilePanel.opening"), sessionId: target.sessionId ?? null } : null;
+          setNotice(opening);
+          void store.openDirectoryFile(target).finally(() => {
+            if (opening) setNotice(current => current === opening ? null : current);
+          });
         }}
         onEntryMenu={(entry, x, y) => openSendMenu({ path: entry.path, root: entry.root, sessionId: session?.id }, entry.name, entry.folder, x, y, true)} />}
       {hasTab && sendMenu && <TaildropMenu enabled={sendMenu.folder ? folderTaildrop : taildrop} position={sendMenu} folder={sendMenu.folder} onClose={() => setSendMenu(null)}

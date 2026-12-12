@@ -24,6 +24,7 @@ const dictionary: Record<string, string> = {
   "ui.FilePanel.open_in_file_manager": "Open in file manager",
   "ui.FilePanel.open_in_windows_explorer": "Open in Windows File Explorer",
   "ui.FilePanel.open_with_default": "Open with default app",
+  "ui.FilePanel.opening": "Opening…",
   "ui.Sidebar.older_projects": "Older projects · {count}",
   "ui.Sidebar.show_more_sessions": "Show more · {count}",
   "ui.NewSessionForm.no_commands": "No commands available; load the command list in a session with this agent first",

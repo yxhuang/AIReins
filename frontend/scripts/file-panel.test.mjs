@@ -379,7 +379,8 @@ console.log("✅ 空文件面板直接打开文件、关闭时中断读取与迟
   const internals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
   const oldDispatcher = internals.H, oldFetch = globalThis.fetch, oldWindow = globalThis.window;
   const previous = { currentId: store.currentId, newSessionCwd: store.newSessionCwd, filesOpen: store.filesOpen,
-    fileDirectory: store.fileDirectory, fileTabs: store.fileTabs, fileTabId: store.fileTabId, filePreview: store.filePreview, meta: store.meta };
+    fileDirectory: store.fileDirectory, fileTabs: store.fileTabs, fileTabId: store.fileTabId, filePreview: store.filePreview, meta: store.meta,
+    sessions: store.sessions, ensureLoaded: store.ensureLoaded };
   function mount(Component, initialProps) {
     const slots = [], effects = []; let cursor, tree, props = initialProps;
     const same = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
@@ -516,11 +517,76 @@ console.log("✅ 空文件面板直接打开文件、关闭时中断读取与迟
       tabs.render();
       assert.equal(tab(3).props.onContextMenu, undefined, '仅有系统打开能力的本机 WSL 提供此操作');
     }
+
+    const fromA = { path: '/proj/a/docs/note.md', root: '/proj/a/docs', sessionId: 'a' };
+    const workFile = { ...file, path: fromA.path, root: fromA.root };
+    Object.assign(store, { filesOpen: true, fileTabs: [{ id: 1, directory: null, preview: null }], fileTabId: 1,
+      sessions: ['a', 'b'].map(id => ({ id, cwd: `/proj/${id}`, status: 'idle', agent: 'claude' })),
+      meta: { capabilities: { systemOpen: true } }, ensureLoaded: async () => {} });
+    store.navigate('a');
+    store.setFileDirectory(fromA.root);
+    const pendingPanel = mount(FilePanel, { tabId: store.fileTabId, onClose() {} });
+    const contents = () => find(pendingPanel.tree, node => node.type === DirectoryContents);
+    const status = () => find(pendingPanel.tree, node => node.props?.role === 'status');
+    const fileReads = [];
+    let finishProbe;
+    globalThis.fetch = url => {
+      const request = new URL(url, 'http://localhost');
+      assert.equal(request.pathname, '/api/fs/file');
+      fileReads.push(Object.fromEntries(request.searchParams));
+      const response = { json: async () => ({ code: 0, data: workFile }) };
+      if (fileReads.length > 1) return Promise.resolve(response);
+      return new Promise(resolve => { finishProbe = () => resolve(response); });
+    };
+    contents().props.onSelectFile(fromA.path, workFile.name);
+    const immediateStatus = status();
+    store.navigate('b');
+    store.setFileDirectory('/proj/b/other');
+    const tabInB = store.fileTabId;
+    pendingPanel.render();
+    const statusInB = status();
+    finishProbe();
+    await settle();
+    assert.deepEqual(fileReads, [fromA], '探测沿用点击时的会话和浏览目录，预览复用同一结果');
+    const opened = store.fileTabs.find(tab => tab.preview?.target.path === fromA.path);
+    assert.deepEqual(opened?.preview.target, fromA, '迟到预览沿用 A 的文件授权上下文');
+    assert.deepEqual(opened?.directory, { sessionId: 'a', path: fromA.root });
+    assert.equal(opened?.preview.file?.text, workFile.text);
+    assert.equal(store.currentId, 'b');
+    assert.equal(store.fileTabId, tabInB, '迟到的 A 预览不抢占 B 的当前标签');
+    pendingPanel.render();
+    assert.equal(contents().props.initialPath, '/proj/b/other', 'B 保留自己的目录');
+    assert.ok(immediateStatus, '等待探测立即提供反馈');
+    assert.equal(statusInB, undefined, '切会话时不显示 A 的等待提示');
+    assert.equal(status(), undefined, '迟到的反馈不留在 B');
+
+    const systemFile = { path: '/proj/b/other/slides.pptx', root: '/proj/b/other', sessionId: 'b' };
+    let completeOpen;
+    const tabCount = store.fileTabs.length;
+    globalThis.fetch = async (url, init) => {
+      const request = new URL(url, 'http://localhost');
+      if (request.pathname === '/api/fs/file') {
+        assert.deepEqual(Object.fromEntries(request.searchParams), systemFile);
+        return { json: async () => ({ code: 0, data: { ...workFile, ...systemFile, kind: 'unsupported' } }) };
+      }
+      assert.equal(request.pathname, '/api/fs/open-system');
+      assert.deepEqual(JSON.parse(init.body), { ...systemFile, auto: true });
+      return new Promise(resolve => { completeOpen = () => resolve({ json: async () => ({ code: 0, data: { opened: true } }) }); });
+    };
+    contents().props.onSelectFile(systemFile.path, 'slides.pptx');
+    assert.ok(status(), '等待本机打开立即提供反馈');
+    await settle();
+    assert.ok(status(), '系统尚未接管时保留等待反馈');
+    completeOpen();
+    await settle();
+    assert.equal(status(), undefined, '系统成功接管时清除等待提示');
+    assert.equal(store.fileTabs.length, tabCount, '系统成功接管时不开预览标签');
   } finally { Object.assign(store, previous); internals.H = oldDispatcher; globalThis.fetch = oldFetch; globalThis.window = oldWindow; }
 }
 console.log("✅ 新建目录与文件栏：打开/刷新同步，独立浏览、最新地址及预览保留");
 console.log("✅ 文件刷新：草稿确认、错误重试、读取/保存保护与跨标签回包隔离");
 console.log("✅ 右键文件夹标签：本机 WSL 打开对应目录并保留当前标签");
+console.log("✅ 本机点文件：跨会话保留原预览上下文，等待提示与系统接管");
 
 // 执行开关的真实处理器；浏览器 CSP/sandbox 的强制执行另做真实浏览器验证。
 {

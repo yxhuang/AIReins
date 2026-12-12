@@ -239,8 +239,6 @@ export class Store {
   private fileWorkspaceSessionId: string | null = null;
   private fileTabSequence = 1;
   private fileLoads = new Map<number, AbortController>();
-  /** openUnpreviewableInSystem 刚读到的可预览文件，供紧接着的 openFilePreview 一次性复用。 */
-  private fileProbe: { target: WorkFileTarget; file: WorkFile; at: number } | null = null;
   private fileUnloadBound = false;
   private fileLoadSequence = 0;
   /** 文件面板发给 Composer 的一次性请求；模块加载不依赖 DOM。 */
@@ -1122,23 +1120,27 @@ export class Store {
     this.notify();
   }
 
-  /** 网页无法预览且本机能交给系统时用默认程序打开；返回 true 表示已接手（失败写入 lastError），false 由调用方走预览。 */
-  async openUnpreviewableInSystem(target: WorkFileTarget): Promise<boolean> {
-    if (!this.meta?.capabilities.systemOpen) return false;
+  /** 系统接手时结束；否则把读到的内容交给这一次预览复用。 */
+  private async probeFileForSystem(target: WorkFileTarget): Promise<WorkFile | "handled" | null> {
     // 能否预览取决于扩展名、大小和二进制内容，只有服务端能判定；读失败留给预览面板显示。
     const file = await fetchWorkFile(target, AbortSignal.timeout(10_000)).catch(() => null);
-    // 紧接着的预览直接用这次结果，不再读一遍（文本最多 4 MiB）。
-    if (file) this.fileProbe = { target, file, at: Date.now() };
-    if (file?.kind !== "unsupported") return false;
+    if (file?.kind !== "unsupported") return file;
     // auto：服务端按 realpath 只放行文档/媒体，可执行、安装包、快捷方式和脚本留在面板由用户自己决定。
-    try { await openWorkPathInSystem(target, true); this.fileProbe = null; }
+    try { await openWorkPathInSystem(target, true); }
     catch (error) {
-      if ((error as { code?: number }).code === 41590) return false;
-      this.fileProbe = null;
+      if ((error as { code?: number }).code === 41590) return file;
       this.lastError = { message: error instanceof Error ? error.message : String(error) };
       this.notify();
     }
-    return true;
+    return "handled";
+  }
+
+  async openDirectoryFile(target: WorkFileTarget): Promise<void> {
+    const file = this.meta?.capabilities.systemOpen ? await this.probeFileForSystem(target) : null;
+    if (file === "handled") return;
+    // 迟到的预览仍保留在文件标签栏，切会话或收起面板后不抢回当前视图。
+    const activate = this.currentId === (target.sessionId ?? null) && this.filesOpen;
+    this.openFileTab({ ...target, folder: false }, { activate, file });
   }
 
   /** 会话里的文件入口：文件夹在右侧开目录标签；网页看不了的交系统打开，其余进预览面板。 */
@@ -1151,16 +1153,17 @@ export class Store {
       this.setFilesOpen(true);
       return;
     }
-    if (!(await this.openUnpreviewableInSystem(target))) await this.openFilePreview(target);
+    const file = this.meta?.capabilities.systemOpen ? await this.probeFileForSystem(target) : null;
+    if (file !== "handled") await this.openFilePreview(target, undefined, { file });
   }
 
-  async openFilePreview(target: WorkFileTarget, id?: number): Promise<void> {
-    // 探测结果只给紧接着的这一次读取用；提前返回（切到已有标签等）也要作废，免得之后刷新拿到旧内容。
-    const probe = this.fileProbe; this.fileProbe = null;
+  async openFilePreview(target: WorkFileTarget, id?: number, { activate = true, file: probedFile = null }: { activate?: boolean; file?: WorkFile | null } = {}): Promise<void> {
     const existing = this.fileTabs.find(tab => tab.preview?.target.path === target.path);
     if (existing && (id === undefined || existing.id !== id)) {
-      this.switchFileTab(existing.id);
-      if (existing.area !== "main") this.setFilesOpen(true);
+      if (activate) {
+        this.switchFileTab(existing.id);
+        if (existing.area !== "main") this.setFilesOpen(true);
+      }
       return;
     }
     if (id === undefined) {
@@ -1180,13 +1183,11 @@ export class Store {
     this.fileLoads.get(id)?.abort();
     const abort = new AbortController(); this.fileLoads.set(id, abort);
     const preview: FilePreviewState = { target, file: null, draft: "", loading: true, saving: false, error: null, loadId: ++this.fileLoadSequence };
-    this.patchFileTab(id, { preview, directory: { sessionId: target.sessionId ?? this.currentId, path: target.root } });
-    if (this.fileTabs.find(tab => tab.id === id)?.area !== "main") this.setFilesOpen(true);
+    this.patchFileTab(id, { preview, directory: { sessionId: target.sessionId ?? null, path: target.root } });
+    if (activate && this.fileTabs.find(tab => tab.id === id)?.area !== "main") this.setFilesOpen(true);
     this.notify();
     try {
-      const fresh = probe && Date.now() - probe.at < 3000 && probe.target.path === target.path && probe.target.root === target.root
-        && probe.target.sessionId === target.sessionId && !target.large;
-      const file = fresh ? probe.file : await fetchWorkFile(target, AbortSignal.any([abort.signal, AbortSignal.timeout(target.large ? 120_000 : 10_000)]));
+      const file = probedFile ?? await fetchWorkFile(target, AbortSignal.any([abort.signal, AbortSignal.timeout(target.large ? 120_000 : 10_000)]));
       if (this.fileTabs.find(tab => tab.id === id)?.preview !== preview) return;
       this.patchFileTab(id, { preview: { ...preview, file, draft: file.text ?? "", loading: false } });
     } catch (error) {
@@ -1230,20 +1231,25 @@ export class Store {
   }
 
   /** 无参 = 会话 cwd；文件夹在新标签浏览，文件在新标签预览（返回到其所在目录）。 */
-  openFileTab(entry?: { path: string; root: string; folder: boolean }): void {
+  openFileTab(entry?: WorkFileTarget & { folder: boolean }, { activate = true, file = null }: { activate?: boolean; file?: WorkFile | null } = {}): void {
     if (entry && !entry.folder) {
       const existing = this.fileTabs.find(tab => tab.preview?.target.path === entry.path);
       if (existing) {
-        this.fileProbe = null;
-        this.switchFileTab(existing.id);
-        if (existing.area !== "main") this.setFilesOpen(true);
+        if (activate) {
+          this.switchFileTab(existing.id);
+          if (existing.area !== "main") this.setFilesOpen(true);
+        }
         return;
       }
     }
     const tab: FileTab = { id: ++this.fileTabSequence, directory: entry?.folder ? { sessionId: this.currentId, path: entry.path } : null, preview: null };
-    this.fileTabs = [...this.fileTabs, tab]; this.fileTabId = tab.id;
+    this.fileTabs = [...this.fileTabs, tab];
+    if (activate || this.fileTabId === 0) this.fileTabId = tab.id;
     this.notify();
-    if (entry && !entry.folder) void this.openFilePreview({ path: entry.path, root: entry.root, sessionId: this.currentId ?? undefined }, tab.id);
+    if (entry && !entry.folder) {
+      const { path, root, sessionId } = entry;
+      void this.openFilePreview({ path, root, sessionId }, tab.id, { activate, file });
+    }
   }
 
   closeFileTab(id: number): void {
