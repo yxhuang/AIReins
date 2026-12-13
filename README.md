@@ -110,6 +110,8 @@ A browser on the same computer connects to `127.0.0.1` directly. Other devices j
 - **Google Antigravity (`agy acp`)** joins as the fourth official agent with account-provided models and effort levels, concurrent prompts, background tool/subagent keepalive with reactive wakeup, plus Orchestrator inner-loop phases and Swarm worker nodes in the dispatch tree.
 - **Built-in four-provider AI usage panel** displays Claude, Antigravity, Codex and Kimi subscription quotas natively in Node and React with elapsed-window pace marks, per-provider and parallel Refresh all, and opt-in Antigravity AI credits — removing the external Python/`uv` `ai-usage` service requirement.
 - **Multi-provider quota reset announcements**: opt-in AIHOT alerts now cover Codex, Antigravity, Claude and Grok Bot in a compact expandable strip at the bottom of the Usage panel with synchronized read state.
+- **Muse and dispatches**: enable automatic Muse dispatches per project, open Muse in a separate desktop browser window, and track `delegate antigravity` runs alongside other dispatches.
+- **File panel**: files are listed by modification time with folders first. If a preview finishes after you switch sessions, it opens in its own tab and leaves your current view in place.
 - **Settings, composer & timing**: toggle the remote terminal directly in Settings → Host with immediate effect, cycle submitted prompts with `↑`/`↓` in the shared composer input history, and view live/completed per-turn durations.
 - **Safer power-off & faster Settings check**: power-off releases idle workers and flushes transcripts before scheduling shutdown, active dispatches guard against premature release/restart, and large histories no longer stall the pre-restart session check.
 

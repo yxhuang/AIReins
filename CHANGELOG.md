@@ -11,6 +11,7 @@
 - Per-turn duration tracking displays elapsed time on the last visible item of each turn (live while running, with hover details for start/end timestamps and Claude API duration), paired accurately across concurrent Antigravity prompts and queued Kimi turns.
 - Settings → Host adds a Remote terminal toggle that updates `remote.json` immediately from local or allowlisted remote sessions without restarting; turning it off disconnects remote terminal WebSockets while keeping local connections and PTYs running.
 - New-session and conversation composers share an input history. Press `↑` / `↓` on the first line to cycle through up to 100 deduplicated submissions and return to your draft. The history survives page refreshes and resets when AIReins exits or restarts.
+- Projects can opt into automatic Muse dispatches. On desktop, Muse opens in its own browser window, and the dispatch panel tracks runs started with `delegate antigravity`.
 
 ### Changed
 
@@ -19,12 +20,14 @@
 - New Claude sessions resolve their default reasoning effort from the selected model's `modelSettings`.
 - Dispatch topology, history rows and detail views share the warm-paper / dark-gray token system and agent identity colors, with status dots on narrow panels and status pills on wide panels.
 - Graceful power-off releases idle workers and flushes transcripts and the session registry before scheduling shutdown, and active cross-process dispatches and sub-agents block premature idle release and count toward shutdown, restart and Windows tray exit busy checks.
+- The file list defaults to newest modification time first, with folders grouped above files.
 
 ### Fixed
 
 - Opening Settings with a large conversation history no longer scans every transcript once per attachment directory, which could block the pre-restart session check past its request timeout; a failed pre-restart check now says that no restart request was sent.
 - Antigravity background metadata probes wait up to 45 seconds for `session/new` and retain the last successful options if a later probe fails; Antigravity usage parsing supports `command.data` responses.
 - Completed, failed or cancelled Antigravity tool IDs filter late updates for 10 minutes, and expired native sub-agent entries retain a 15-minute attribution window without keeping the session stuck in running state.
+- Opening a local file keeps the session and directory from the original click, even if the file is still being checked when you switch sessions. The preview appears in its own tab without taking over the current view. A dismissible notice shows progress and clears when the default app takes over.
 
 ## 0.5.0 (2026-11-09)
 
