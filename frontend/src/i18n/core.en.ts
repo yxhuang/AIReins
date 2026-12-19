@@ -133,5 +133,6 @@ export default {
   "core.130": "Call",
   "core.131": "{p0, plural, one {(#) pending approval · } other {(#) pending approvals · }}",
   "core.132": "{product} · Local",
-  "core.133": "{product} · Remote {p0}"
+  "core.133": "{product} · Remote {p0}",
+  "core.134": "A question or request could not be shown here and went unanswered. Ask the agent to repeat it as plain text.",
 } as Record<string, string>;

@@ -13,6 +13,14 @@ export interface FormQuestion {
   maxLength?: number;
 }
 
+/**
+ * 没有应答方式的通知或事件，名字像提问时返回它，供前端提示用户。
+ * shortcut: 只按名字猜，CLI 换用全新名字时仍只有原始事件；出现漏报再补关键词。
+ */
+export function promptLike(name: unknown): { unsupportedPrompt: string } | undefined {
+  return typeof name === "string" && /question|elicit|user_?input/i.test(name) ? { unsupportedPrompt: name } : undefined;
+}
+
 /** 答案按题干和选项文本对应，重名时编号区分。 */
 export function uniqueTexts(texts: string[]): string[] {
   const seen = new Set<string>();

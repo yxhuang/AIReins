@@ -133,5 +133,6 @@ export default {
   "core.130": "调用",
   "core.131": "({p0}) 个闸门待处理 · ",
   "core.132": "{product} · 本机",
-  "core.133": "{product} · 远程 {p0}"
+  "core.133": "{product} · 远程 {p0}",
+  "core.134": "有一个提问或请求无法在这里显示，没有等你回答。可以让它改用文字再问一遍。",
 } as Record<string, string>;

@@ -21,7 +21,7 @@ import type {
   WorkerProcessIdentity,
 } from "../types.js";
 import { BaseDriver, captureProcessGroup, stopChildProcess, POSIX_PROCESS_GROUPS, errorMessage, mentionFallbackNote, parseJsonLine, tryReadMentionText, userMessageText, withTimeout } from "./base.js";
-import { formChoices, formContent, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
+import { formChoices, formContent, promptLike, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
 import { log } from "../logger.js";
 import { StdioRpcProbe } from "./rpc-probe.js";
 
@@ -586,7 +586,7 @@ export class AcpDriver extends BaseDriver {
       this.handleSessionUpdate(message.params ?? {});
       return;
     }
-    this.callbacks.emit("raw_event", { source: this.kind, method: message.method, params: message.params ?? {} });
+    this.callbacks.emit("raw_event", { source: this.kind, method: message.method, params: message.params ?? {}, ...promptLike(message.method) });
   }
 
   private handleServerRequest(message: Record<string, any>): void {
@@ -643,12 +643,14 @@ export class AcpDriver extends BaseDriver {
       return;
     }
     this.replyError(message.id, -32601, `AIReins 未实现 ${this.label} 方法：${method}`);
+    this.callbacks.emit("raw_event", { source: this.kind, method, params: message.params ?? {}, unsupportedPrompt: method });
   }
 
   private queueElicitation(message: Record<string, any>): void {
     const params = message.params ?? {};
     if (params.mode !== undefined && params.mode !== "form") {
       this.replyResult(message.id, { action: "cancel" });
+      this.callbacks.emit("raw_event", { source: this.kind, method: message.method, params, unsupportedPrompt: message.method });
       return;
     }
     const properties = params.requestedSchema?.properties;
@@ -676,7 +678,7 @@ export class AcpDriver extends BaseDriver {
     if (!valid) {
       this.replyResult(message.id, { action: "cancel" });
       this.callbacks.emit("raw_event", { source: this.kind, method: message.method,
-        warning: "elicitation 表单包含前端无法表达的字段，已按取消处理" });
+        warning: "elicitation 表单包含前端无法表达的字段，已按取消处理", unsupportedPrompt: message.method });
       return;
     }
     // CLI 每次启动 JSON-RPC id 都重新计数，续接后会与旧提问重号。
@@ -965,7 +967,7 @@ export class AcpDriver extends BaseDriver {
       this.callbacks.commands(commands);
       return;
     }
-    this.callbacks.emit("raw_event", { source: this.kind, update });
+    this.callbacks.emit("raw_event", { source: this.kind, update, ...promptLike(type) });
   }
 
   private pruneTerminalToolIds(now = Date.now()): void {

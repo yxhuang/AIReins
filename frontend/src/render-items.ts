@@ -765,6 +765,14 @@ function renderItemsReducer(events: UnifiedEvent[], agent: AgentKind) {
         });
         break;
       case "raw_event": {
+        if (typeof p.unsupportedPrompt === "string") {
+          breakRun();
+          items.push({
+            kind: "system", key: `sys:${event.seq}`, seq: event.seq,
+            text: t("core.134"), tone: "error", rawCode: p.unsupportedPrompt,
+          });
+          break;
+        }
         const source = p.source ?? agent;
         const raw = asRecord(p.raw);
         const method = source === "codex" ? p.method : raw.type;

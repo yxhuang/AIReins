@@ -377,229 +377,229 @@
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 56,
+      "line": 57,
       "key": "server.message059",
       "category": "fable"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 57,
+      "line": 58,
       "key": "server.message060",
       "category": "opus"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 58,
+      "line": 59,
       "key": "server.message061",
       "category": "sonnet"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 59,
+      "line": 60,
       "key": "server.message062",
       "category": "haiku"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 159,
+      "line": 160,
       "key": "server.message063",
       "category": "name"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 161,
-      "key": "server.message064",
-      "category": "label"
-    },
-    {
-      "file": "server/drivers/claude.ts",
       "line": 162,
-      "key": "server.message059",
+      "key": "server.message064",
       "category": "label"
     },
     {
       "file": "server/drivers/claude.ts",
       "line": 163,
-      "key": "server.message060",
+      "key": "server.message059",
       "category": "label"
     },
     {
       "file": "server/drivers/claude.ts",
       "line": 164,
-      "key": "server.message061",
+      "key": "server.message060",
       "category": "label"
     },
     {
       "file": "server/drivers/claude.ts",
       "line": 165,
+      "key": "server.message061",
+      "category": "label"
+    },
+    {
+      "file": "server/drivers/claude.ts",
+      "line": 166,
       "key": "server.message062",
       "category": "label"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 173,
+      "line": 174,
       "key": "server.message065",
       "category": "name"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 175,
+      "line": 176,
       "key": "server.message064",
       "category": "label"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 184,
+      "line": 185,
       "key": "server.message066",
       "category": "name"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 350,
+      "line": 351,
       "key": "server.message067",
       "category": "warning"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 352,
+      "line": 353,
       "key": "server.message068",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 364,
+      "line": 365,
       "key": "server.message069",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 416,
+      "line": 417,
       "key": "server.message070",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 419,
+      "line": 420,
       "key": "server.message071",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 500,
+      "line": 501,
       "key": "server.message072",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 504,
+      "line": 505,
       "key": "server.message073",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 506,
+      "line": 507,
       "key": "server.message074",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 509,
+      "line": 510,
       "key": "server.message075",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 512,
+      "line": 513,
       "key": "server.message076",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 520,
+      "line": 521,
       "key": "server.message077",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 527,
+      "line": 528,
       "key": "server.message078",
       "category": "message"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 609,
+      "line": 610,
       "key": "server.message079",
       "category": "warning"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 629,
+      "line": 630,
       "key": "server.message080",
       "category": "String"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 649,
+      "line": 650,
       "key": "server.message081",
       "category": "String"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 656,
+      "line": 657,
       "key": "server.message082",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 674,
+      "line": 675,
       "key": "server.message083",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 684,
+      "line": 685,
       "key": "server.message084",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 729,
+      "line": 730,
       "key": "server.message085",
       "category": "error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 864,
+      "line": 866,
       "key": "server.message086",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 877,
+      "line": 879,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 889,
+      "line": 891,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 920,
+      "line": 922,
       "key": "server.message088",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 946,
+      "line": 948,
       "key": "server.message089",
       "category": "Error"
     },
     {
       "file": "server/drivers/claude.ts",
-      "line": 947,
+      "line": 949,
       "key": "server.message090",
       "category": "Error"
     },
@@ -617,331 +617,331 @@
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 219,
+      "line": 221,
       "key": "server.message091",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 238,
+      "line": 240,
       "key": "server.message092",
       "category": "label"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 271,
+      "line": 273,
       "key": "server.message063",
       "category": "name"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 273,
+      "line": 275,
       "key": "server.message092",
       "category": "label"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 285,
+      "line": 287,
       "key": "server.message065",
       "category": "name"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 296,
+      "line": 298,
       "key": "server.message093",
       "category": "name"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 298,
+      "line": 300,
       "key": "server.message094",
       "category": "description"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 299,
+      "line": 301,
       "key": "server.message095",
       "category": "description"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 300,
+      "line": 302,
       "key": "server.message096",
       "category": "description"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 375,
+      "line": 377,
       "key": "server.message097",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 388,
+      "line": 390,
       "key": "server.message098",
       "category": "warning"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 432,
+      "line": 434,
       "key": "server.message099",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 473,
+      "line": 475,
       "key": "server.message100",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 478,
+      "line": 480,
       "key": "server.message101",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 485,
+      "line": 487,
       "key": "server.message102",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 487,
+      "line": 489,
       "key": "server.message103",
       "category": "message"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 489,
+      "line": 491,
       "key": "server.message104",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 500,
+      "line": 502,
       "key": "server.message105",
       "category": "message"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 500,
+      "line": 502,
       "key": "server.message106",
       "category": "message"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 536,
+      "line": 538,
       "key": "server.message107",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 537,
+      "line": 539,
       "key": "server.message108",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 581,
+      "line": 583,
       "key": "server.message109",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 582,
+      "line": 584,
       "key": "server.message110",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 628,
+      "line": 630,
       "key": "server.message111",
-      "category": "Error"
-    },
-    {
-      "file": "server/drivers/codex.ts",
-      "line": 631,
-      "key": "server.message112",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
       "line": 633,
+      "key": "server.message112",
+      "category": "Error"
+    },
+    {
+      "file": "server/drivers/codex.ts",
+      "line": 635,
       "key": "server.message113",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 637,
+      "line": 639,
       "key": "server.message114",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 641,
+      "line": 643,
       "key": "server.message115",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 652,
+      "line": 654,
       "key": "server.message111",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 656,
+      "line": 658,
       "key": "server.message116",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 658,
+      "line": 660,
       "key": "server.message117",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 693,
+      "line": 695,
       "key": "server.message117",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 708,
+      "line": 710,
       "key": "server.message517",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 791,
+      "line": 793,
       "key": "server.message118",
       "category": "warning"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 803,
+      "line": 805,
       "key": "server.message119",
       "category": "protocolLimitations"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 803,
+      "line": 805,
       "key": "server.message120",
       "category": "protocolLimitations"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 848,
+      "line": 851,
       "key": "server.message118",
       "category": "warning"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 878,
+      "line": 881,
       "key": "server.message107",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 893,
+      "line": 896,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 900,
+      "line": 903,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 908,
+      "line": 911,
       "key": "server.message121",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 910,
+      "line": 913,
       "key": "server.message122",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 925,
+      "line": 928,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 944,
+      "line": 947,
       "key": "server.message123",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 949,
+      "line": 952,
       "key": "server.message124",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 951,
+      "line": 954,
       "key": "server.message125",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 954,
+      "line": 957,
       "key": "server.message126",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 957,
+      "line": 960,
       "key": "server.message087",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 961,
+      "line": 964,
       "key": "server.message127",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 969,
+      "line": 972,
       "key": "server.message128",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 971,
+      "line": 974,
       "key": "server.message129",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 973,
+      "line": 976,
       "key": "server.message130",
       "category": "withTimeout"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 994,
+      "line": 997,
       "key": "server.message131",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 1309,
+      "line": 1315,
       "key": "server.message132",
       "category": "Error"
     },
     {
       "file": "server/drivers/codex.ts",
-      "line": 1314,
+      "line": 1320,
       "key": "server.message133",
       "category": "Error"
     },
@@ -1037,67 +1037,67 @@
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 679,
+      "line": 681,
       "key": "server.message157",
       "category": "warning"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 690,
+      "line": 692,
       "key": "server.message158",
       "category": "protocolLimitations"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 699,
+      "line": 701,
       "key": "server.message159",
       "category": "this.cancelQueuedPrompts"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 1252,
+      "line": 1254,
       "key": "server.message160",
       "category": "Error"
     },
     {
       "file": "server/drivers/kimi.ts",
-      "line": 1254,
+      "line": 1256,
       "key": "server.message161",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 51,
+      "line": 59,
       "key": "server.message149",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 54,
+      "line": 62,
       "key": "server.message150",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 63,
+      "line": 71,
       "key": "server.message515",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 64,
+      "line": 72,
       "key": "server.message516",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 68,
+      "line": 76,
       "key": "server.message151",
       "category": "Error"
     },
     {
       "file": "server/drivers/question-form.ts",
-      "line": 69,
+      "line": 77,
       "key": "server.message152",
       "category": "Error"
     },

@@ -1,3 +1,4 @@
+import { promptLike } from "./question-form.js";
 import { claudeMuseArgs, museMcpEnv } from "../muse-mcp-config.js";
 import { proxyEnvironment } from "../proxy-env.js";
 import { randomUUID } from "node:crypto";
@@ -728,6 +729,7 @@ export class ClaudeDriver extends BaseDriver {
         subtype: "error", request_id: message.request_id,
         error: `不支持的 Claude control_request: ${String(message.request?.subtype ?? "unknown")}`,
       } });
+      this.callbacks.emit("raw_event", { source: "claude", raw: message, unsupportedPrompt: String(message.request?.subtype ?? "unknown") });
       return;
     }
 
@@ -807,7 +809,7 @@ export class ClaudeDriver extends BaseDriver {
 
     const known = new Set(["system", "assistant", "rate_limit_event", "control_response"]);
     if (!known.has(String(message.type))) {
-      this.callbacks.emit("raw_event", { source: "claude", raw: message });
+      this.callbacks.emit("raw_event", { source: "claude", raw: message, ...promptLike(message.type) });
     }
   }
 

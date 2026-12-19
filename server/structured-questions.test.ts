@@ -349,6 +349,29 @@ function harness<T extends AntigravityDriver | ClaudeDriver | CodexDriver | Kimi
   h.receive({ id: 5, method: "unknown/request", params: {} });
   assert.equal(h.sent.at(-1).error.code, -32601);
 
+  // 无法显示的提问要标记给前端；宿主请求和普通通知不标记。
+  const flag = () => h.events.at(-1)!.payload.unsupportedPrompt;
+  assert.equal(flag(), "unknown/request");
+  h.receive({ id: 6, method: "item/tool/call", params: {} });
+  assert.equal(flag(), undefined);
+  h.receive({ method: "item/questionAsked", params: { threadId: "t" } });
+  assert.equal(flag(), "item/questionAsked");
+  h.receive({ method: "skills/changed", params: {} });
+  assert.equal(flag(), undefined);
+  mcp(7, { mode: "url", url: "https://example.com" });
+  assert.equal(flag(), "mcpServer/elicitation/request");
+  ask("call_12", [{ prompt: "新格式" }]);
+  assert.equal(flag(), "agentMessage.questions");
+  const claude = harness(ClaudeDriver);
+  claude.receive({ type: "control_request", request_id: "x", request: { subtype: "new_dialog" } });
+  assert.equal(claude.sent.at(-1).response.subtype, "error");
+  assert.equal(claude.events.at(-1)!.payload.unsupportedPrompt, "new_dialog");
+  const kimi = harness(KimiDriver);
+  kimi.receive({ id: 1, method: "elicitation/create", params: { mode: "url" } });
+  assert.equal(kimi.events.at(-1)!.payload.unsupportedPrompt, "elicitation/create");
+  kimi.receive({ id: 2, method: "session/ask", params: {} });
+  assert.equal(kimi.events.at(-1)!.payload.unsupportedPrompt, "session/ask");
+
   ask("call_4", [{ title: "继续？", options: ["是"] }]);
   (h.driver as any).turnId = "";
   await h.driver.interrupt();

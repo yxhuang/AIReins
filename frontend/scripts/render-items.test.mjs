@@ -40,6 +40,15 @@ const cmd = (name, description = "") => ({ name, description, source: "claude" }
 const names = (list) => list.map((c) => c.name);
 const commandSession = (id, agent, cwd, day) => ({ id, agent, cwd, lastActivityAt: `2026-10-${day}T00:00:00.000Z` });
 
+t("无法显示的提问：专注视图也可见，普通原始事件不变", () => {
+  const [notice, raw] = buildRenderItems([
+    ev(1, "raw_event", { source: "codex", method: "new/userInput", unsupportedPrompt: "new/userInput" }),
+    ev(2, "raw_event", { source: "codex", method: "other" }),
+  ], "codex");
+  assert.deepEqual([notice.kind, notice.tone, notice.rawCode, focusVisible(notice)], ["system", "error", "new/userInput", true]);
+  assert.equal(raw.kind, "raw");
+});
+
 t("新建命令：同目录优先于更新的其他目录，且不借用其他 agent", () => {
   const sessions = Object.freeze([
     commandSession("same", "claude", "/repo", "10"),

@@ -15,7 +15,7 @@ import { log } from "../logger.js";
 import { proxyEnvironment } from "../proxy-env.js";
 import { isRiskyConfig, mergeSessionConfig } from "../session-config.js";
 import { BaseDriver, errorMessage, parseJsonLine, userMessageText, withTimeout } from "./base.js";
-import { formChoices, formContent, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
+import { formChoices, formContent, promptLike, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
 import { StdioRpcProbe } from "./rpc-probe.js";
 import { CODEX_COMMANDS, codexSkillInputs, codexSkillsForCwd, parseCodexCommand } from "../codex-commands.js";
 import { configOptionsForModel, modelConfigPatch } from "../../shared/model-config.js";
@@ -155,6 +155,8 @@ interface CodexForm {
   sending?: boolean;
 }
 
+/** 面向宿主程序、不需要用户作答的请求；拒绝时不提示。 */
+const HOST_REQUESTS = new Set(["item/tool/call", "account/chatgptAuthTokens/refresh", "attestation/generate"]);
 const MCP_ELICITATION = "mcpServer/elicitation/request";
 
 const APPROVAL_METHODS = new Set([
@@ -788,7 +790,7 @@ export class CodexDriver extends BaseDriver {
         // 无选项、秘密字段或超出前端限制时，安全结束本次请求，避免展示不可回答的卡片。
         this.send({ jsonrpc: "2.0", id: message.id, result: { answers: {} } });
         this.callbacks.emit("raw_event", { source: "codex", method: message.method,
-          warning: "提问包含前端无法表达的字段，已按跳过处理" });
+          warning: "提问包含前端无法表达的字段，已按跳过处理", unsupportedPrompt: message.method });
         return;
       }
       this.userInputs.set(requestId, { rpcId: message.id, questions });
@@ -811,7 +813,8 @@ export class CodexDriver extends BaseDriver {
     if (Object.hasOwn(message, "id")) {
       // 未知请求也必须应答，否则 Codex 会一直等待。
       this.send({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `AIReins does not support ${message.method}` } });
-      this.callbacks.emit("raw_event", { source: "codex", method: message.method, params: message.params ?? {} });
+      this.callbacks.emit("raw_event", { source: "codex", method: message.method, params: message.params ?? {},
+        ...(HOST_REQUESTS.has(message.method) ? {} : { unsupportedPrompt: message.method }) });
       return;
     }
     this.handleNotification(message.method, message.params ?? {});
@@ -845,7 +848,7 @@ export class CodexDriver extends BaseDriver {
     if (params.mode !== "form" || !questions.length || questions.length !== entries.length) {
       this.send({ jsonrpc: "2.0", id: rpcId, result: { action: "decline", content: null } });
       this.callbacks.emit("raw_event", { source: "codex", method: MCP_ELICITATION,
-        warning: "提问包含前端无法表达的字段，已按跳过处理" });
+        warning: "提问包含前端无法表达的字段，已按跳过处理", unsupportedPrompt: MCP_ELICITATION });
       return;
     }
     this.queueForm(requestId, MCP_ELICITATION, "codex_mcp_elicitation_v1", { rpcId, questions });
@@ -1170,7 +1173,7 @@ export class CodexDriver extends BaseDriver {
           this.titleTask = this.generateAutomaticTitle(text);
         }
       }
-      if (item.type === "agentMessage" && item.delivery === "async") {
+      if (item.type === "agentMessage" && (item.delivery === "async" || item.questions?.length)) {
         // 异步提问和异步消息没有 delta，只出现在完成项里。
         const raw: any[] = Array.isArray(item.questions) ? item.questions : [];
         if (raw.length && raw.every((q) => typeof q?.title === "string" && q.title.trim())) {
@@ -1180,7 +1183,10 @@ export class CodexDriver extends BaseDriver {
               return { key: String(i), otherKey: String(i), question: q.title, multiSelect: false, options: choices?.options ?? [] };
             }),
           });
-        } else if (item.text) this.callbacks.emit("agent_text_delta", { text: item.text, itemId: item.id });
+        } else {
+          if (item.text && item.delivery === "async") this.callbacks.emit("agent_text_delta", { text: item.text, itemId: item.id });
+          if (raw.length) this.callbacks.emit("raw_event", { source: "codex", method, params, unsupportedPrompt: "agentMessage.questions" });
+        }
         return;
       }
       if (this.isToolItem(item.type)) {
@@ -1223,7 +1229,7 @@ export class CodexDriver extends BaseDriver {
       "remoteControl/status/changed", "thread/started", "thread/status/changed",
       "thread/goal/cleared", "mcpServer/startupStatus/updated",
     ]);
-    if (!quiet.has(method)) this.callbacks.emit("raw_event", { source: "codex", method, params });
+    if (!quiet.has(method)) this.callbacks.emit("raw_event", { source: "codex", method, params, ...promptLike(method) });
   }
 
   private request(method: string, params: unknown): Promise<any> {

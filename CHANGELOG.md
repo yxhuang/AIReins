@@ -12,6 +12,7 @@
 - Kimi multi-select questions whose options contain commas, and questions containing line breaks, are no longer cancelled silently.
 - Codex questions sent through `request_user_input_async` now appear as cards, asynchronous Codex messages are displayed, and MCP tool approvals and MCP forms can be answered instead of leaving the turn waiting.
 - Stopping a turn while Claude, Kimi or Codex is asking a question closes the card, so the session accepts new messages again.
+- When an agent sends a question or request that AIReins cannot show, the conversation now says so instead of skipping it silently.
 
 ## 0.6.0 (2026-11-22)
 
