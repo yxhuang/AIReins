@@ -11,9 +11,11 @@ import type {
   SendUserMessageOptions,
 } from "../types.js";
 import { relative, sep } from "node:path";
+import { log } from "../logger.js";
 import { proxyEnvironment } from "../proxy-env.js";
 import { isRiskyConfig, mergeSessionConfig } from "../session-config.js";
 import { BaseDriver, errorMessage, parseJsonLine, userMessageText, withTimeout } from "./base.js";
+import { formChoices, formContent, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
 import { StdioRpcProbe } from "./rpc-probe.js";
 import { CODEX_COMMANDS, codexSkillInputs, codexSkillsForCwd, parseCodexCommand } from "../codex-commands.js";
 import { configOptionsForModel, modelConfigPatch } from "../../shared/model-config.js";
@@ -145,6 +147,15 @@ interface CodexUserInput {
   rpcId: string | number;
   questions: CodexQuestion[];
 }
+
+/** MCP 弹框有 rpcId；request_user_input_async 没有，答案作为用户消息送回。 */
+interface CodexForm {
+  rpcId?: string | number;
+  questions: FormQuestion[];
+  sending?: boolean;
+}
+
+const MCP_ELICITATION = "mcpServer/elicitation/request";
 
 const APPROVAL_METHODS = new Set([
   "item/commandExecution/requestApproval",
@@ -320,10 +331,14 @@ export class CodexDriver extends BaseDriver {
   private rpcId = 1_000;
   private readonly rpc = new Map<number, PendingRpc>();
   private readonly permissions = new Map<string, CodexPermission>();
+  private readonly forms = new Map<string, CodexForm>();
   private readonly userInputs = new Map<string, CodexUserInput>();
   private threadId = "";
   private turnId = "";
-  private startingTurn?: Promise<void>;
+  /** 成功拿到回合响应时为 true；失败已另行报错。 */
+  private startingTurn?: Promise<boolean>;
+  private endedTurnId = "";
+  private answering: Promise<void> = Promise.resolve();
   private configSchema = codexConfigSchemaFromModels([], undefined);
   private sendModel: boolean;
   private sendEffort: boolean;
@@ -517,7 +532,7 @@ export class CodexDriver extends BaseDriver {
     return { ...this.config };
   }
 
-  async sendUserMessage(message: UserMessageInput, options?: SendUserMessageOptions): Promise<void> {
+  async sendUserMessage(message: UserMessageInput, options?: SendUserMessageOptions, expandSkills = true): Promise<void> {
     if (!this.threadId) throw new Error("Codex thread 尚未就绪");
     if (message.command) throw new Error("Codex 命令必须通过会话命令接口执行");
     const input: Record<string, unknown>[] = [];
@@ -557,7 +572,7 @@ export class CodexDriver extends BaseDriver {
         path: mention.path,
       });
     }
-    if (/\$[^\s]+/.test(text)) {
+    if (expandSkills && /\$[^\s]+/.test(text)) {
       const listing = await this.queryInfo("skills", false) as ReturnType<typeof codexSkillsForCwd>;
       input.push(...codexSkillInputs(text, listing.skills));
     }
@@ -589,12 +604,16 @@ export class CodexDriver extends BaseDriver {
         ? { effort: null }
         : this.sendEffort && this.config.effort ? { effort: this.config.effort } : {}),
     }), 60_000, "Codex turn/start").then((result) => {
-      if (result?.turn?.id) this.turnId = result.turn.id;
-      this.confirmAppliedConfig(applyingConfig, this.turnId);
+      const turnId = result?.turn?.id ?? this.turnId;
+      // 响应与 turn/completed 可能同批到达，不能把已结束的回合写回来。
+      if (turnId !== this.endedTurnId) this.turnId = turnId;
+      this.confirmAppliedConfig(applyingConfig, turnId);
+      return true;
     }).catch((error) => {
       this.restorePendingConfig(applyingConfig);
       this.callbacks.emit("session_error", { message: errorMessage(error), source: "turn/start" });
       this.callbacks.status("error");
+      return false;
     });
   }
 
@@ -628,9 +647,21 @@ export class CodexDriver extends BaseDriver {
       this.userInputs.delete(requestId);
       return;
     }
+    const form = this.forms.get(requestId);
+    if (form && !form.sending) {
+      if (updatedInput !== undefined) throw new Error("Codex 提问不接受 updatedInput");
+      await this.resolveForm(requestId, form, decision, questionAnswers);
+      return;
+    }
     if (questionAnswers !== undefined) throw new Error("Codex 普通审批不接受 questionAnswers");
     const pending = this.permissions.get(requestId);
     if (!pending) throw new Error(`Codex permission_request 不存在：${requestId}`);
+    if (pending.method === MCP_ELICITATION) {
+      this.send({ jsonrpc: "2.0", id: pending.rpcId, result: decision === "deny"
+        ? { action: "decline", content: null } : { action: "accept", content: {} } });
+      this.permissions.delete(requestId);
+      return;
+    }
     let protocolDecision: unknown = decision === "deny" ? "cancel" : "accept";
     if (decision === "always") {
       const amendment = pending.params.availableDecisions?.find(
@@ -642,8 +673,47 @@ export class CodexDriver extends BaseDriver {
     this.permissions.delete(requestId);
   }
 
+  private async resolveForm(requestId: string, form: CodexForm, decision: PermissionDecision, answers?: QuestionAnswers): Promise<void> {
+    const content = decision === "deny" ? null : formContent("Codex", form.questions, answers);
+    if (form.rpcId !== undefined) {
+      this.forms.delete(requestId);
+      this.send({ jsonrpc: "2.0", id: form.rpcId, result: { action: content ? "accept" : "decline", content } });
+      return;
+    }
+    form.sending = true;
+    // 逐张发送：前一张可能正在开启回合，后一张须等到回合 ID 才能插话。
+    const sending = this.answering.then(() => this.sendAnswer(requestId, form, content));
+    this.answering = sending.catch(() => {});
+    try { await sending; } finally { form.sending = false; }
+  }
+
+  /** 条目在确认送达后才移除：失败可重试，期间停止由 cancelUserInputs 收尾。 */
+  private async sendAnswer(requestId: string, form: CodexForm, content: Record<string, unknown> | null): Promise<void> {
+    const assertOpen = () => {
+      if (!this.forms.has(requestId)) throw new Error(`Codex permission_request 不存在：${requestId}`);
+    };
+    await this.startingTurn;
+    assertOpen();
+    const steer = Boolean(this.turnId);
+    if (!content) {
+      this.forms.delete(requestId);
+      // 模型可能正在等待回答；回合已结束时无需为“跳过”另起一轮。
+      if (steer) await this.sendUserMessage({ text: "The user skipped these questions. Continue with your best judgment." }, { steer }, false)
+        .catch((error) => log("warn", "Codex skipped question notice failed", { sessionId: this.sessionId, message: errorMessage(error) }));
+      return;
+    }
+    const text = form.questions.map((q) => `${q.question}\n${String(content[q.key])}`).join("\n\n");
+    // 题干可能含 $name，不能当作用户调用技能。
+    await this.sendUserMessage({ text }, { steer }, false);
+    if (!steer && !await this.startingTurn) throw new Error("Codex 未能开始新回合，答案未送达，请重试");
+    assertOpen();
+    this.forms.delete(requestId);
+  }
+
   async interrupt(): Promise<void> {
     this.cancelUserInputs();
+    // turn/start 已发出但 ID 未返回时也要能停住。
+    if (!this.turnId) await this.startingTurn;
     if (!this.threadId || !this.turnId) return;
     await this.request("turn/interrupt", { threadId: this.threadId, turnId: this.turnId });
   }
@@ -734,7 +804,60 @@ export class CodexDriver extends BaseDriver {
       });
       return;
     }
+    if (message.method === MCP_ELICITATION && Object.hasOwn(message, "id")) {
+      this.queueMcpElicitation(message.id, message.params ?? {});
+      return;
+    }
+    if (Object.hasOwn(message, "id")) {
+      // 未知请求也必须应答，否则 Codex 会一直等待。
+      this.send({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `AIReins does not support ${message.method}` } });
+      this.callbacks.emit("raw_event", { source: "codex", method: message.method, params: message.params ?? {} });
+      return;
+    }
     this.handleNotification(message.method, message.params ?? {});
+  }
+
+  private queueMcpElicitation(rpcId: string | number, params: Record<string, any>): void {
+    // JSON-RPC id 每次启动从 0 计数，须带上回合 ID 才不会与旧卡片重号。
+    const requestId = `codex:mcp:${String(params.turnId ?? "")}:${String(rpcId)}`;
+    const properties = params.requestedSchema?.properties ?? {};
+    const required = Array.isArray(params.requestedSchema?.required) ? params.requestedSchema.required : [];
+    const all = Object.entries(properties) as Array<[string, Record<string, any>]>;
+    // 卡片要求逐题作答，有必填项时只问必填项。
+    const entries = required.length ? all.filter(([key]) => required.includes(key)) : all;
+    const message = typeof params.message === "string" ? params.message : "";
+    if (params.mode === "form" && all.length === 0) {
+      this.permissions.set(requestId, { rpcId, method: MCP_ELICITATION, params });
+      this.callbacks.emit("permission_request", {
+        requestId, gate: MCP_ELICITATION, toolName: params._meta?.tool_name ?? params.serverName ?? "MCP",
+        description: message, input: params._meta?.tool_params ?? {},
+      });
+      return;
+    }
+    const questions = entries.flatMap(([key, schema], index): FormQuestion[] => {
+      const choices = schema?.type === "boolean"
+        ? { multiSelect: false, options: [{ label: "true", value: true }, { label: "false", value: false }] }
+        : schema?.type === "string" || schema?.type === "array" ? formChoices(schema) : undefined;
+      if (!choices) return [];
+      return [{ key, question: [schema.title || key, schema.description].filter(Boolean).join("\n"), ...choices,
+        ...(index === 0 && message ? { header: message } : {}), ...(choices.options.length ? {} : { otherKey: key, minLength: schema.minLength, maxLength: schema.maxLength }) }];
+    });
+    if (params.mode !== "form" || !questions.length || questions.length !== entries.length) {
+      this.send({ jsonrpc: "2.0", id: rpcId, result: { action: "decline", content: null } });
+      this.callbacks.emit("raw_event", { source: "codex", method: MCP_ELICITATION,
+        warning: "提问包含前端无法表达的字段，已按跳过处理" });
+      return;
+    }
+    this.queueForm(requestId, MCP_ELICITATION, "codex_mcp_elicitation_v1", { rpcId, questions });
+  }
+
+  private queueForm(requestId: string, gate: string, questionProtocol: string, form: CodexForm): void {
+    uniqueTexts(form.questions.map((q) => q.question)).forEach((text, i) => { form.questions[i]!.question = text; });
+    this.forms.set(requestId, form);
+    this.callbacks.emit("permission_request", {
+      requestId, gate, toolName: "requestUserInput", interactionType: "ask_user_question", questionProtocol,
+      ...questionPayload(form.questions),
+    });
   }
 
   protected handleProcessExit(): void {
@@ -744,6 +867,7 @@ export class CodexDriver extends BaseDriver {
     for (const pending of this.rpc.values()) pending.reject(new Error("Codex worker exited"));
     this.rpc.clear();
     this.userInputs.clear();
+    this.forms.clear();
   }
 
   /**
@@ -981,10 +1105,29 @@ export class CodexDriver extends BaseDriver {
         this.send({ jsonrpc: "2.0", id: pending.rpcId, result: { answers: {} } });
       }
       this.userInputs.delete(requestId);
+      this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
+    }
+    for (const [requestId, form] of this.forms) {
+      if (form.rpcId !== undefined && this.child?.stdin.writable) {
+        this.send({ jsonrpc: "2.0", id: form.rpcId, result: { action: "cancel", content: null } });
+      }
+      this.forms.delete(requestId);
+      this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
     }
   }
 
   private handleNotification(method: string, params: Record<string, any>): void {
+    if (method === "serverRequest/resolved") {
+      // 回合中断等情况下 Codex 自行撤回请求；本端已答复的条目此时早已删除。
+      for (const pending of [this.permissions, this.userInputs, this.forms]) {
+        for (const [requestId, { rpcId }] of pending) {
+          if (rpcId === undefined || rpcId !== params.requestId) continue;
+          pending.delete(requestId);
+          this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
+        }
+      }
+      return;
+    }
     // 子代理也会发通知，不能覆盖主线程的回合、状态或输出；侧聊和标题已单独分流。
     const threadId = params.threadId ?? params.thread?.id;
     if (threadId && threadId !== this.threadId) return;
@@ -1027,6 +1170,19 @@ export class CodexDriver extends BaseDriver {
           this.titleTask = this.generateAutomaticTitle(text);
         }
       }
+      if (item.type === "agentMessage" && item.delivery === "async") {
+        // 异步提问和异步消息没有 delta，只出现在完成项里。
+        const raw: any[] = Array.isArray(item.questions) ? item.questions : [];
+        if (raw.length && raw.every((q) => typeof q?.title === "string" && q.title.trim())) {
+          this.queueForm(`codex:question:${item.id}`, "request_user_input_async", "codex_request_user_input_async_v1", {
+            questions: raw.map((q, i) => {
+              const choices = formChoices({ type: "string", enum: Array.isArray(q.options) ? q.options : [] });
+              return { key: String(i), otherKey: String(i), question: q.title, multiSelect: false, options: choices?.options ?? [] };
+            }),
+          });
+        } else if (item.text) this.callbacks.emit("agent_text_delta", { text: item.text, itemId: item.id });
+        return;
+      }
       if (this.isToolItem(item.type)) {
         this.callbacks.emit("tool_call_completed", {
           toolCallId: item.id,
@@ -1050,6 +1206,7 @@ export class CodexDriver extends BaseDriver {
     if (method === "turn/completed") {
       const turnId = params.turn?.id ?? params.turnId ?? this.turnId;
       this.turnId = "";
+      this.endedTurnId = turnId;
       this.callbacks.emit("turn_completed", {
         turnId,
         status: params.turn?.status,
@@ -1064,7 +1221,7 @@ export class CodexDriver extends BaseDriver {
     }
     const quiet = new Set([
       "remoteControl/status/changed", "thread/started", "thread/status/changed",
-      "thread/goal/cleared", "mcpServer/startupStatus/updated", "serverRequest/resolved",
+      "thread/goal/cleared", "mcpServer/startupStatus/updated",
     ]);
     if (!quiet.has(method)) this.callbacks.emit("raw_event", { source: "codex", method, params });
   }

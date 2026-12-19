@@ -6,6 +6,13 @@
 
 - The new-session address bar searches directories by name and opens pasted paths when focus moves away. Hosts can opt into Kimi directory suggestions for the first message, regardless of the selected agent. The composer shows alternatives and the original directory, and asks for confirmation before sending to an automatically selected directory.
 
+### Fixed
+
+- Antigravity multiple-choice questions now appear as answerable cards, including multi-select and free-text answers. Previously AIReins cancelled them silently and the agent saw "User Skipped".
+- Kimi multi-select questions whose options contain commas, and questions containing line breaks, are no longer cancelled silently.
+- Codex questions sent through `request_user_input_async` now appear as cards, asynchronous Codex messages are displayed, and MCP tool approvals and MCP forms can be answered instead of leaving the turn waiting.
+- Stopping a turn while Claude, Kimi or Codex is asking a question closes the card, so the session accepts new messages again.
+
 ## 0.6.0 (2026-11-22)
 
 ### Added

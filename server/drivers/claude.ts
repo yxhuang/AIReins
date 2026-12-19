@@ -716,6 +716,13 @@ export class ClaudeDriver extends BaseDriver {
       return;
     }
 
+    if (message.type === "control_cancel_request") {
+      // 停止回合或在别处作答后 CLI 撤回请求；不收尾则会话会一直被这张卡片挡住。
+      const requestId = String(message.request_id);
+      if (this.pendingPermissions.delete(requestId)) this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
+      return;
+    }
+
     if (message.type === "control_request") {
       this.send({ type: "control_response", response: {
         subtype: "error", request_id: message.request_id,

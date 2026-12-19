@@ -213,6 +213,7 @@ await t("normalizeQuestions：header/question/options/description/multiSelect �
   // 无效条目：空 question / 空 options / 非数组整体
   assert.equal(normalizeQuestions([{ question: "", options: [{ label: "x" }] }]).length, 0);
   assert.equal(normalizeQuestions([{ question: "q", options: [] }]).length, 0);
+  assert.equal(normalizeQuestions([{ question: "q", options: [], otherSupported: true }]).length, 1);
   assert.equal(normalizeQuestions([{ question: "q", options: [{ label: "" }] }]).length, 0);
   assert.equal(normalizeQuestions("nope").length, 0);
   assert.equal(normalizeQuestions(undefined).length, 0);

@@ -831,6 +831,10 @@ AIReins 按启动工具 ID 和各自到期时间记录原生子代理。子代�
 
 11-20 本机 CLI 日志中，`swarm` 的 `add` 成功结果包含 `status:"added"`、`name`、`model` 和 `conversation_id`，`kill` 成功结果包含 `status:"killed"` 和 `name`。二者都出现在带 `Completed At` 的 `GENERIC` 工具结果中。父会话的 `.system_generated/swarm/members.json` 按名称记录成员的角色、子会话 ID、`applied_model`、`phase` 和 `killed`。实际 Opus 5.5 High 的模型 ID 为 `claude-opus-5-5-high`。
 
+12-19 真实 1.6.1 抓包：`ask_question` 发 `elicitation/create`（`mode:"form"`，带 `toolCallId`，`id` 为从 `"1"` 起的字符串）。`message` 为概述，如 `The agent has 3 questions.`；单选为 `qN:{type:"string",title:题干,oneOf:[{const:"1",title:选项}]}`，多选为 `{type:"array",title,items:{anyOf:[...]}}`，每题另有 `qN_other:{type:"string",title:"Other"}`，没有 `required`。回 `{action:"accept",content:{q1:"2",q2:["1","3"],q3_other:"自由文本"}}` 后，工具结果逐题返回选项原文或自由文本；回 `cancel` 时每题为 `User Skipped`。
+
+12-19 同日复测其余三家的提问。Codex 0.179.0（gpt-6.3-astra）默认提供 `request_user_input_async`，工具立即返回 `{"accepted":true}`，问题只出现在 `item/completed` 的 `agentMessage`（`delivery:"async"`、`questions:[{title,options}]`，`id` 为 call ID），没有 delta；`send_message_to_user_async` 形状相同但 `questions` 为空。MCP 工具审批和 MCP server 自己的弹框都走 `mcpServer/elicitation/request`，前者 `_meta.codex_approval_kind="mcp_tool_call"` 且 `properties` 为空；`auto-review` 模式下审批自动通过，弹框仍需客户端回答。Kimi 2.10.1 在 `auto` 模式下禁止模型调用 AskUserQuestion，`default` 模式正常。Claude Code 2.1.353 中断时发 `control_cancel_request {request_id}` 撤回未答提问。
+
 ## AIReins 会话的 Muse 工具
 
 Muse 接入启用时，Codex worker 用 `-c mcp_servers.aireins_muse.*` 传入本地 stdio 工具和审批范围。Claude worker 用 `--mcp-config` 和 `--allowedTools`。Antigravity 在 ACP `session/new` / `session/resume` 的 `mcpServers` 传入同一个 stdio 工具。Antigravity 1.5.19 的 ACP 仍会发 `session/request_permission`。客户端在用户已开启项目授权、ACP session ID 匹配、`toolCall.name` 精确对应 Muse 且 CLI 提供 `allow_once` 时，按该授权回应；规划模式不批准提交。两种工具只有 `submit` 和 `status`。AIReins 用本机回环接口校验会话身份与项目授权，浏览器连接由主进程持有。

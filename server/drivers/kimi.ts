@@ -21,6 +21,7 @@ import type {
   WorkerProcessIdentity,
 } from "../types.js";
 import { BaseDriver, captureProcessGroup, stopChildProcess, POSIX_PROCESS_GROUPS, errorMessage, mentionFallbackNote, parseJsonLine, tryReadMentionText, userMessageText, withTimeout } from "./base.js";
+import { formChoices, formContent, questionPayload, uniqueTexts, type FormQuestion } from "./question-form.js";
 import { log } from "../logger.js";
 import { StdioRpcProbe } from "./rpc-probe.js";
 
@@ -35,15 +36,7 @@ interface KimiPermission {
   rpcId: string | number;
   method: "session/request_permission" | "elicitation/create";
   params: Record<string, any>;
-  questions?: KimiFormQuestion[];
-}
-
-interface KimiFormQuestion {
-  key: string;
-  question: string;
-  options: Array<{ label: string; value: string; description?: string }>;
-  multiSelect: boolean;
-  header?: string;
+  questions?: FormQuestion[];
 }
 
 const KIMI_CLIENT_CAPABILITIES = {
@@ -513,26 +506,7 @@ export class AcpDriver extends BaseDriver {
       if (decision === "deny") {
         this.replyResult(pending.rpcId, { action: "decline" });
       } else {
-        const questions = pending.questions ?? [];
-        if (!questionAnswers || Object.keys(questionAnswers).length !== questions.length) {
-          throw new Error(`${this.label} 提问必须回答全部问题`);
-        }
-        const content: Record<string, string | string[]> = Object.create(null);
-        for (const question of questions) {
-          if (!Object.hasOwn(questionAnswers, question.question)) {
-            throw new Error(`${this.label} 提问缺少答案：${question.question}`);
-          }
-          const answer = questionAnswers[question.question]!.trim();
-          const exact = question.options.find((option) => option.label === answer);
-          const labels = exact ? [answer] : answer.split(",").map((label) => label.trim());
-          if (!question.multiSelect && labels.length !== 1) throw new Error(`${this.label} 提问只允许单选：${question.question}`);
-          if (new Set(labels).size !== labels.length || labels.some((label) => !question.options.some((o) => o.label === label))) {
-            throw new Error(`${this.label} 提问只接受列出的选项，不支持「其他」：${question.question}`);
-          }
-          const values = question.options.filter((option) => labels.includes(option.label)).map((option) => option.value);
-          content[question.key] = question.multiSelect ? values : values[0]!;
-        }
-        this.replyResult(pending.rpcId, { action: "accept", content });
+        this.replyResult(pending.rpcId, { action: "accept", content: formContent(this.label, pending.questions ?? [], questionAnswers) });
       }
     } else {
       if (questionAnswers !== undefined) throw new Error(`${this.label} 普通审批不接受 questionAnswers`);
@@ -678,54 +652,42 @@ export class AcpDriver extends BaseDriver {
       return;
     }
     const properties = params.requestedSchema?.properties;
-    const entries = properties && typeof properties === "object" && !Array.isArray(properties)
-      ? Object.entries(properties) : [];
-    const texts = typeof params.message === "string" ? params.message.split("\n") : [];
-    const questions: KimiFormQuestion[] = entries.map(([key, raw], index) => {
+    // Kimi 的题干按行放在 message；Antigravity 的 message 只是概述，题干在 title，自由文本在 qN_other。
+    const native = this.kind === "antigravity";
+    const entries = (properties && typeof properties === "object" && !Array.isArray(properties)
+      ? Object.entries(properties) : []).filter(([key]) =>
+      !(native && key.endsWith("_other") && Object.hasOwn(properties, key.slice(0, -"_other".length))));
+    const prompt = typeof params.message === "string" ? params.message : "";
+    const texts = entries.length === 1 ? [prompt] : prompt.split("\n");
+    const questions: FormQuestion[] = [];
+    for (const [index, [key, raw]] of entries.entries()) {
       const schema = raw && typeof raw === "object" ? raw as Record<string, any> : {};
-      const choices = schema.type === "array" ? schema.items?.anyOf : schema.oneOf;
-      const legacy = schema.type === "string" && Array.isArray(schema.enum)
-        ? schema.enum.map((value: string, i: number) => ({ const: value, title: schema.enumNames?.[i] ?? value }))
-        : [];
-      const rawOptions = Array.isArray(choices) ? choices : legacy;
-      return {
-        key,
-        question: texts[index] ?? "",
-        ...(typeof schema.title === "string" ? { header: schema.title } : {}),
-        multiSelect: schema.type === "array",
-        options: rawOptions.map((option: any) => ({
-          label: option?.title, value: option?.const,
-          ...(typeof option?.description === "string" ? { description: option.description } : {}),
-        })),
-      };
-    });
-    const valid = entries.length > 0 && entries.length <= 4 && texts.length === entries.length
-      && questions.every((q) => q.question && q.options.length > 0
-        && q.options.every((o) => typeof o.label === "string" && o.label && typeof o.value === "string")
-        && (!q.multiSelect || q.options.every((o) => !o.label.includes(",")))
-        && new Set(q.options.map((o) => o.label)).size === q.options.length)
-      && new Set(questions.map((q) => q.question)).size === questions.length
-      && entries.every(([, raw], i) => {
-        const schema = raw && typeof raw === "object" ? raw as Record<string, any> : {};
-        return schema.type === "string" || (schema.type === "array" && schema.items?.anyOf
-          && (schema.minItems === undefined || schema.minItems <= 1)
-          && (schema.maxItems === undefined || schema.maxItems >= questions[i].options.length));
-      });
+      const choices = formChoices(schema);
+      if (!choices?.options.length) break;
+      const title = typeof schema.title === "string" ? schema.title : "";
+      // 题干自身含换行时无法按行拆分：改用短标题，并在首题附上完整原文。
+      const byLine = !native && texts.length === entries.length;
+      const header = native ? "" : byLine ? title : index === 0 ? prompt : "";
+      questions.push({ key, question: byLine ? texts[index]! : title, ...choices, ...(header ? { header } : {}),
+        ...(native && properties[`${key}_other`]?.type === "string" ? { otherKey: `${key}_other` } : {}) });
+    }
+    const valid = entries.length > 0 && questions.length === entries.length && questions.every((q) => q.question.trim());
+    uniqueTexts(questions.map((q) => q.question)).forEach((text, i) => { questions[i]!.question = text; });
     if (!valid) {
       this.replyResult(message.id, { action: "cancel" });
       this.callbacks.emit("raw_event", { source: this.kind, method: message.method,
         warning: "elicitation 表单包含前端无法表达的字段，已按取消处理" });
       return;
     }
-    const requestId = `${this.kind}:elicitation:${String(message.id)}`;
+    // CLI 每次启动 JSON-RPC id 都重新计数，续接后会与旧提问重号。
+    const requestId = `${this.kind}:elicitation:${String(params.toolCallId || message.id)}`;
+    const payload = questionPayload(questions);
     this.permissions.set(requestId, { rpcId: message.id, method: "elicitation/create", params, questions });
     this.callbacks.emit("permission_request", {
       requestId, gate: message.method, toolName: "AskUserQuestion",
       interactionType: "ask_user_question", questionProtocol: `${this.kind}_acp_elicitation_form_v1`,
-      questions: questions.map((q) => ({ question: q.question, header: q.header,
-        options: q.options.map(({ label, description }) => ({ label, description })), multiSelect: q.multiSelect })),
-      otherSupported: false,
-      protocolLimitations: [`${this.label} AskUserQuestion 的 form 桥接不接收「其他」自由文本`],
+      ...payload,
+      protocolLimitations: payload.otherSupported ? [] : [`${this.label} AskUserQuestion 的 form 桥接不接收「其他」自由文本`],
     });
   }
 
@@ -755,7 +717,7 @@ export class AcpDriver extends BaseDriver {
       if (pending.method !== "elicitation/create") continue;
       if (this.child?.stdin.writable) this.replyResult(pending.rpcId, { action: "cancel" });
       this.permissions.delete(requestId);
-      if (this.kind === "antigravity") this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
+      this.callbacks.emit("permission_resolved", { requestId, decision: "deny" });
     }
   }
 

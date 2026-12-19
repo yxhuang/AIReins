@@ -7,8 +7,8 @@ import { asRecord } from "./format";
 // 「其他」选中时该题答案取输入文本（原样透传，后端不区分来源）。
 
 /**
- * 归一 permission_request 下行的 questions：只保留「question 为非空字符串且至少一个
- * label 非空的选项」的条目；全部无效时返回空数组（调用方回退到普通审批卡片）。
+ * 归一 permission_request 下行的 questions：只保留「question 为非空字符串，且至少一个
+ * label 非空的选项或明确支持自由文本」的条目；全部无效时返回空数组（调用方回退到普通审批卡片）。
  */
 export function normalizeQuestions(raw: unknown, payloadOtherSupported?: unknown): AskQuestion[] {
   if (!Array.isArray(raw)) return [];
@@ -29,7 +29,7 @@ export function normalizeQuestions(raw: unknown, payloadOtherSupported?: unknown
         });
       }
     }
-    if (options.length === 0) continue;
+    if (options.length === 0 && (q.otherSupported ?? payloadOtherSupported) !== true) continue;
     questions.push({
       question: q.question,
       ...(typeof q.header === "string" && q.header ? { header: q.header } : {}),

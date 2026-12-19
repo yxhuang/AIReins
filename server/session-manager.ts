@@ -874,7 +874,10 @@ export class SessionManager {
     this.assertWritableTranscript(id);
     this.requireLiveWorker(id);
     const worker = this.requireWorker(id);
+    const wasRunning = this.sessions.get(id)?.status === "running";
     await worker.resolvePermission(requestId, decision, updatedInput, questionAnswers);
+    // 回合结束后才回答 Codex 异步提问会另起一轮，用时从作答算起。
+    if (!wasRunning && this.sessions.get(id)?.status === "running") this.turnStartedAt.set(id, Date.now());
     this.emit(id, "permission_resolved", {
       requestId,
       decision,

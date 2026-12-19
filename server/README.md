@@ -927,9 +927,13 @@ Claude 的 `AskUserQuestion` 仍通过原 `permission_request` 审批闸门下�
 }
 ```
 
-前端选择后发送 `questionAnswers: {"完整问题文本":"答案"}`；key 必须逐字使用 `question`，不能使用 `header`。多选答案由现有前端按选项顺序合并为逗号分隔的一个字符串；`questionAnswers` 与原始 `updatedInput` 不能同时发送。三家都通过原 `permission_request` / `permission_resolved` 通道，driver 逐题校验并转换：Claude 合成 `updatedInput.answers`，Codex 转为以原生 question `id` 为键的 `{answers:[字符串]}`，Kimi 转为以 form 属性键为键的 `content`（多选为字符串数组）。`deny` 是跳过：Codex 回 `{answers:{}}`，Kimi 回 `{action:"decline"}`；会话主动取消/停止时 Kimi 回 `{action:"cancel"}`。进程已经退出时无法再向它发送响应，driver 清理本地挂起项，前端以 `process_exited` 将卡片标为失效。
+前端选择后发送 `questionAnswers: {"完整问题文本":"答案"}`；key 必须逐字使用 `question`，不能使用 `header`。多选答案由现有前端按选项顺序合并为逗号分隔的一个字符串；`questionAnswers` 与原始 `updatedInput` 不能同时发送。四家都通过原 `permission_request` / `permission_resolved` 通道，driver 逐题校验并转换：Claude 合成 `updatedInput.answers`，Codex 转为以原生 question `id` 为键的 `{answers:[字符串]}`，Kimi 与 Antigravity 转为以 form 属性键为键的 `content`（多选为字符串数组）。`deny` 是跳过：Codex 回 `{answers:{}}`，Kimi 回 `{action:"decline"}`；会话主动取消/停止时 Kimi 回 `{action:"cancel"}`。进程已经退出时无法再向它发送响应，driver 清理本地挂起项，前端以 `process_exited` 将卡片标为失效。
 
-Codex 0.157.1 没有多选字段，统一事件的 `multiSelect` 固定为 `false`；`isOther:false` 时后端拒绝自由文本。Kimi 2.1.1 的内置 AskUserQuestion → ACP form 桥接支持多题及多选，却明确不支持「其他」自由文本，后端会拒绝该输入，避免 agent 将它当作空答案。两家事件均带 `otherSupported` 和 `protocolLimitations` 提示；Codex 的每题对象也带 `otherSupported`，用于混合题组。**前端仍总是显示「其他」按钮**，尚需前端读取每题的 `otherSupported:false` 并隐藏按钮，才能避免用户选到协议不支持的路径；本工单不改 `frontend/**`。Codex 无选项/秘密提问及 Kimi 非选项或非 form 字段无法用现有 QuestionBlock 表达，后端会自动跳过/取消并发诊断事件；若要显示文本输入或秘密输入，需要前端另加对应控件。
+ACP 与 Codex 表单共用 `drivers/question-form.ts`：多选标签内的半角逗号显示为全角，以便拆分答案；重名的题干或选项追加 ` (2)` 等编号；回传仍取原值。没有选项但 `otherSupported:true` 的题只显示「其他」。回合停止或 CLI 撤回请求（Claude `control_cancel_request`、Codex `serverRequest/resolved`）时，driver 发 `permission_resolved {decision:"deny"}` 收尾；未决闸门会阻止发送消息，漏发会锁住会话。
+
+Codex 0.179 的提问有三条通道。① `item/tool/requestUserInput`：见下段。② `request_user_input_async`：不发请求，只在 `item/completed` 给出 `agentMessage {delivery:"async", questions:[{title, options}]}`；答案按「题干换行答案」作为用户消息送回，回合进行中用 `turn/steer`，已结束用 `turn/start`，跳过时仅在回合进行中告知模型。多张卡片的答案逐张发送，CLI 确认送达前卡片保留，失败可重试；停止会等待在途的 `turn/start` 拿到回合 ID 再中断。`delivery:"async"` 且无 `questions` 的是异步消息，没有 delta，按正文显示。③ `mcpServer/elicitation/request`：空表单是 MCP 工具审批，显示为普通闸门；选择、布尔和文本字段显示为提问，有必填项时只问必填项；文本字段按 `minLength`/`maxLength` 校验，`format` 等其他约束由 MCP server 判断；URL、数字等无法表达的表单回 `decline`。其他未知请求一律回 `-32601`，避免 Codex 一直等待。
+
+Codex 0.157.1 没有多选字段，统一事件的 `multiSelect` 固定为 `false`；`isOther:false` 时后端拒绝自由文本。Antigravity 1.6.1 的 `ask_question` 也走 `elicitation/create`，但题干在各属性的 `title`，`message` 只是概述，每题另有 `qN_other` 自由文本字段：选项回 `content.qN`，「其他」回 `content.qN_other`；`requestId` 使用 `toolCallId`（Kimi 相同），因为 CLI 每次启动都重新计数 JSON-RPC id；一次最多提交 20 个答案。Kimi 2.1.1 的内置 AskUserQuestion → ACP form 桥接支持多题及多选，却明确不支持「其他」自由文本，后端会拒绝该输入，避免 agent 将它当作空答案。三家事件均带 `otherSupported` 和 `protocolLimitations` 提示；Codex 的每题对象也带 `otherSupported`，用于混合题组。前端按每题的 `otherSupported:false` 隐藏「其他」按钮。Codex 无选项/秘密提问及 Kimi 非选项或非 form 字段无法用现有 QuestionBlock 表达，后端会自动跳过/取消并发诊断事件；若要显示文本输入或秘密输入，需要前端另加对应控件。
 
 协议诊断来自真实进程（2026-08-21、2026-08-23）：
 

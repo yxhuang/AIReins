@@ -1353,8 +1353,8 @@ function validateQuestionAnswers(value: unknown): QuestionAnswers | undefined {
     throw new Error("questionAnswers 必须是问题文本到答案字符串的 JSON 对象");
   }
   const entries = Object.entries(value);
-  if (entries.length < 1 || entries.length > 4) {
-    throw new Error("questionAnswers 必须包含 1 到 4 个答案");
+  if (entries.length < 1 || entries.length > 20) {
+    throw new Error("questionAnswers 必须包含 1 到 20 个答案");
   }
   for (const [question, answer] of entries) {
     if (!question.trim() || question.length > 2_000) {
