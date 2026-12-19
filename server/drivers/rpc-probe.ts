@@ -13,7 +13,8 @@ export class StdioRpcProbe {
   private nextId = 1;
   private stderr = "";
 
-  constructor(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env) {
+  constructor(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env,
+    private readonly onMessage?: (message: any) => void) {
     this.child = spawn(command, args, {
       cwd,
       env,
@@ -34,6 +35,7 @@ export class StdioRpcProbe {
   }
 
   async request(method: string, params: unknown, timeoutMs = 15_000): Promise<any> {
+    if (!this.child.stdin.writable) throw new Error("RPC probe stdin is closed");
     const id = this.nextId++;
     const response = new Promise<any>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -47,7 +49,11 @@ export class StdioRpcProbe {
   }
 
   notify(method: string, params: unknown): void {
-    this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
+    if (this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
+  }
+
+  respondError(id: number | string | null, code: number, message: string): void {
+    if (this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } })}\n`);
   }
 
   async close(): Promise<void> {
@@ -72,6 +78,10 @@ export class StdioRpcProbe {
 
   private handleLine(line: string): void {
     const message = parseJsonLine(line);
+    if (message && this.onMessage && Object.hasOwn(message, "method")) {
+      this.onMessage(message);
+      return;
+    }
     if (!message || !Object.hasOwn(message, "id") || message.method) return;
     const id = Number(message.id);
     const pending = this.pending.get(id);

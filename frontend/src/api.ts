@@ -1,6 +1,6 @@
 import { getLocale, localizeServerData, t } from "./i18n";
 import type { ApiEnvelope, CommandInfo, DirectoryListing, HistoryListData, HistoryMessagesPage, MetaInfo, PageHealth, PageManifest, SessionConfig, SessionRecord, ShellKind, Snapshot, SnapshotPreflight, StorageCleanResult, StorageStats, TerminalInfo, WorkbenchPrefs } from "./types";
-import type { AgentKind, SessionOrganizationPatch } from "./types";
+import type { AgentKind, DirectoryIndex, DirectorySuggestion, SessionOrganizationPatch } from "./types";
 import { buildHistoryQuery, type HistoryQueryInput } from "./history";
 import type { DispatchRun } from "./dispatch-flow";
 import type { TaildropTargetsResult, TailscalePeersResult } from "../../server/tailscale-peers";
@@ -140,6 +140,22 @@ export function fetchDirectories(path?: string, files?: boolean): Promise<Direct
   if (files) params.set("files", "1");
   const query = params.toString();
   return call<DirectoryListing>(`/api/fs/dirs${query ? `?${query}` : ""}`);
+}
+
+let directoryIndexCache: { data: DirectoryIndex; expires: number } | undefined;
+export async function fetchDirectoryIndex(): Promise<DirectoryIndex> {
+  if (directoryIndexCache && Date.now() < directoryIndexCache.expires) return directoryIndexCache.data;
+  const data = await call<DirectoryIndex>("/api/fs/dir-index");
+  directoryIndexCache = { data, expires: Date.now() + 60_000 };
+  return data;
+}
+
+export async function suggestDirectory(text: string, current: string, signal: AbortSignal): Promise<string[]> {
+  const result = await call<DirectorySuggestion>("/api/fs/suggest-directory", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, current }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
+  });
+  return result.paths;
 }
 
 function workFileQuery(target: import("./types").WorkFileTarget): string {

@@ -39,6 +39,7 @@ import { partitionPages, type SkippedPage } from "./pages";
 import { normalizeHistoryDirectory } from "./history";
 import type { Attachment } from "./attachments";
 import { connectComposerHistory, disconnectComposerHistory, rememberComposerInput } from "./composer-history";
+import { newDirSuggest, type DirSuggestState } from "./dir-suggest";
 
 // 全局 WS 收全部会话实时事件；首连和重连按已加载会话的 afterSeq 补发。
 // 未加载会话只维护列表摘要；快照期间缓存事件，落地后追加更大的 seq。
@@ -189,6 +190,7 @@ export class Store {
   currentId: string | null = null;
   newSessionOpen = false;
   newSessionCwd: string | undefined;
+  newSessionDir = newDirSuggest();
   /** 每次显式新建导航都要求主页重新预填目录并聚焦。 */
   newSessionRequest = 0;
   /** 扩展页面列表（仅 type:"iframe"；未知类型进 skippedPages）与当前打开的页面 id */
@@ -842,6 +844,7 @@ export class Store {
         this.syncDesktopPanels();
       }
     }
+    this.newSessionDir = newDirSuggest(cwd !== undefined);
     this.showMainSession();
     if (this.newSessionRequest === request) { this.newSessionRequest++; this.notify(); }
   }
@@ -851,6 +854,12 @@ export class Store {
     this.newSessionCwd = cwd;
     this.syncMobileRoute();
     if (this.readDesktopPanelEntry()) this.syncDesktopPanels();
+    this.notify();
+  }
+
+  setNewSessionDir(state: DirSuggestState): void {
+    if (this.newSessionDir === state) return;
+    this.newSessionDir = state;
     this.notify();
   }
 

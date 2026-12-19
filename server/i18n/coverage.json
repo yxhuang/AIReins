@@ -1,7 +1,7 @@
 {
-  "templates": 508,
-  "coveredSourceSites": 617,
-  "errorSourceSites": 463,
+  "templates": 511,
+  "coveredSourceSites": 620,
+  "errorSourceSites": 466,
   "sources": [
     {
       "file": "server/access.ts",
@@ -1067,7 +1067,7 @@
     },
     {
       "file": "server/drivers/rpc-probe.ts",
-      "line": 31,
+      "line": 32,
       "key": "server.message162",
       "category": "Error"
     },
@@ -1187,301 +1187,307 @@
     },
     {
       "file": "server/history.ts",
-      "line": 329,
+      "line": 332,
       "key": "server.message178",
       "category": "HistoryQueryError"
     },
     {
       "file": "server/history.ts",
-      "line": 333,
+      "line": 336,
       "key": "server.message179",
       "category": "HistoryQueryError"
     },
     {
       "file": "server/history.ts",
-      "line": 634,
+      "line": 637,
       "key": "server.message043",
       "category": "truncateText"
     },
     {
       "file": "server/history.ts",
-      "line": 1059,
+      "line": 1062,
       "key": "server.message180",
       "category": "HistoryQueryError"
     },
     {
       "file": "server/history.ts",
-      "line": 1083,
+      "line": 1086,
       "key": "server.message181",
       "category": "HistoryQueryError"
     },
     {
       "file": "server/index.ts",
-      "line": 156,
+      "line": 158,
       "key": "server.message184",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 341,
+      "line": 343,
       "key": "server.message186",
       "category": "reason"
     },
     {
       "file": "server/index.ts",
-      "line": 565,
+      "line": 568,
       "key": "server.remoteTerminalNotConfigured",
       "category": "error"
     },
     {
       "file": "server/index.ts",
-      "line": 568,
+      "line": 571,
       "key": "server.message021",
       "category": "error"
     },
     {
       "file": "server/index.ts",
-      "line": 570,
+      "line": 573,
       "key": "server.remoteTerminalConfigChanged",
       "category": "error"
     },
     {
       "file": "server/index.ts",
-      "line": 766,
+      "line": 723,
+      "key": "server.directory_suggest.invalid",
+      "category": "error"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 731,
+      "key": "server.directory_suggest.disabled",
+      "category": "error"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 741,
+      "key": "server.directory_suggest.failed",
+      "category": "error"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 796,
       "key": "server.message167",
       "category": "msg"
     },
     {
       "file": "server/index.ts",
-      "line": 392,
+      "line": 394,
       "key": "server.message187",
       "category": "message"
     },
     {
       "file": "server/index.ts",
-      "line": 398,
+      "line": 400,
       "key": "server.message188",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 401,
+      "line": 403,
       "key": "server.message189",
       "category": "message"
     },
     {
       "file": "server/index.ts",
-      "line": 406,
+      "line": 408,
       "key": "server.message190",
       "category": "message"
     },
     {
       "file": "server/index.ts",
-      "line": 425,
+      "line": 427,
       "key": "server.message191",
       "category": "TerminalError"
     },
     {
       "file": "server/index.ts",
-      "line": 581,
+      "line": 584,
       "key": "server.message013",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 598,
+      "line": 601,
       "key": "server.message192",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 600,
+      "line": 603,
       "key": "server.message193",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 602,
+      "line": 605,
       "key": "server.message194",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 662,
+      "line": 665,
       "key": "server.message184",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 673,
+      "line": 676,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 690,
+      "line": 693,
       "key": "server.message196",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 692,
+      "line": 695,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 720,
+      "line": 750,
       "key": "server.message197",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 705,
+      "line": 708,
       "key": "server.message198",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 707,
+      "line": 710,
       "key": "server.message193",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 709,
+      "line": 712,
       "key": "server.message194",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 743,
+      "line": 773,
       "key": "server.message199",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 1018,
+      "line": 1048,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 766,
+      "line": 796,
       "key": "server.message003",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 768,
+      "line": 798,
       "key": "server.message200",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 777,
+      "line": 807,
       "key": "server.message201",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 841,
+      "line": 871,
       "key": "server.message202",
       "category": "DispatchQueryError"
     },
     {
       "file": "server/index.ts",
-      "line": 860,
+      "line": 890,
       "key": "server.message203",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 863,
+      "line": 893,
       "key": "server.message203",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 870,
+      "line": 900,
       "key": "server.message204",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 913,
+      "line": 943,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 916,
+      "line": 946,
       "key": "server.message205",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 930,
+      "line": 960,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 934,
+      "line": 964,
       "key": "server.message025",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 950,
+      "line": 980,
       "key": "server.message206",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1013,
+      "line": 1043,
       "key": "server.message207",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1029,
+      "line": 1059,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1025,
+      "line": 1055,
       "key": "server.message163",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1037,
+      "line": 1067,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1046,
+      "line": 1076,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1056,
-      "key": "server.message167",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1061,
-      "key": "server.message167",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1081,
+      "line": 1086,
       "key": "server.message167",
       "category": "ApiError"
     },
@@ -1493,409 +1499,421 @@
     },
     {
       "file": "server/index.ts",
-      "line": 1095,
-      "key": "server.message208",
+      "line": 1111,
+      "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1116,
+      "line": 1121,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
       "line": 1125,
+      "key": "server.message208",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1146,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1128,
+      "line": 1155,
+      "key": "server.message167",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1158,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1132,
+      "line": 1162,
       "key": "server.message209",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1141,
-      "key": "server.message167",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1152,
-      "key": "server.message210",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1161,
-      "key": "server.message167",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1167,
-      "key": "server.message167",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
       "line": 1171,
-      "key": "server.message211",
-      "category": "ApiError"
-    },
-    {
-      "file": "server/index.ts",
-      "line": 1174,
-      "key": "server.message212",
+      "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
       "line": 1182,
+      "key": "server.message210",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1191,
       "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1192,
-      "key": "server.message213",
+      "line": 1197,
+      "key": "server.message167",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
       "line": 1201,
+      "key": "server.message211",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1204,
+      "key": "server.message212",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1212,
+      "key": "server.message167",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1222,
+      "key": "server.message213",
+      "category": "ApiError"
+    },
+    {
+      "file": "server/index.ts",
+      "line": 1231,
       "key": "server.message214",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1205,
+      "line": 1235,
       "key": "server.message215",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1207,
+      "line": 1237,
       "key": "server.message206",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1242,
+      "line": 1272,
       "key": "server.message186",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1260,
+      "line": 1290,
       "key": "server.message216",
       "category": "msg"
     },
     {
       "file": "server/index.ts",
-      "line": 1269,
+      "line": 1299,
       "key": "server.message217",
       "category": "msg"
     },
     {
       "file": "server/index.ts",
-      "line": 1274,
+      "line": 1304,
       "key": "server.message218",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1277,
+      "line": 1307,
       "key": "server.message219",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1283,
+      "line": 1313,
       "key": "server.message220",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1286,
+      "line": 1316,
       "key": "server.message221",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1289,
+      "line": 1319,
       "key": "server.message222",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1303,
+      "line": 1333,
       "key": "server.message223",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1306,
+      "line": 1336,
       "key": "server.message224",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1323,
+      "line": 1353,
       "key": "server.message225",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1327,
+      "line": 1357,
       "key": "server.message226",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1331,
+      "line": 1361,
       "key": "server.message227",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1334,
+      "line": 1364,
       "key": "server.message228",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1352,
+      "line": 1382,
       "key": "server.message229",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1368,
+      "line": 1398,
       "key": "server.message230",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1369,
+      "line": 1399,
       "key": "server.message231",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1370,
+      "line": 1400,
       "key": "server.message232",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1374,
+      "line": 1404,
       "key": "server.message233",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1387,
+      "line": 1417,
       "key": "server.message234",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1396,
+      "line": 1426,
       "key": "server.message235",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1399,
+      "line": 1429,
       "key": "server.message236",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1405,
+      "line": 1435,
       "key": "server.message237",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1414,
+      "line": 1444,
       "key": "server.message238",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1454,
+      "line": 1484,
       "key": "server.message239",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1454,
+      "line": 1484,
       "key": "server.message240",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1461,
+      "line": 1491,
       "key": "server.message241",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1466,
+      "line": 1496,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1469,
+      "line": 1499,
       "key": "server.message202",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1471,
+      "line": 1501,
       "key": "server.message242",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1473,
+      "line": 1503,
       "key": "server.message243",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1475,
+      "line": 1505,
       "key": "server.message244",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1476,
+      "line": 1506,
       "key": "server.message245",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1477,
+      "line": 1507,
       "key": "server.message246",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1480,
+      "line": 1510,
       "key": "server.message247",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1485,
+      "line": 1515,
       "key": "server.message248",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1493,
+      "line": 1523,
       "key": "server.message195",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1496,
+      "line": 1526,
       "key": "server.message242",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1502,
+      "line": 1532,
       "key": "server.message249",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1507,
+      "line": 1537,
       "key": "server.message250",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1510,
+      "line": 1540,
       "key": "server.message251",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1518,
+      "line": 1548,
       "key": "server.message252",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1523,
+      "line": 1553,
       "key": "server.message253",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1526,
+      "line": 1556,
       "key": "server.message254",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1529,
+      "line": 1559,
       "key": "server.message255",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1537,
+      "line": 1567,
       "key": "server.message256",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1540,
+      "line": 1570,
       "key": "server.message257",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1544,
+      "line": 1574,
       "key": "server.message258",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1548,
+      "line": 1578,
       "key": "server.message259",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1551,
+      "line": 1581,
       "key": "server.message260",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1554,
+      "line": 1584,
       "key": "server.message261",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 1558,
+      "line": 1588,
       "key": "server.message262",
       "category": "ApiError"
     },
@@ -3419,13 +3437,13 @@
     },
     {
       "file": "server/index.ts",
-      "line": 906,
+      "line": 936,
       "key": "server.codexResetAckId",
       "category": "ApiError"
     },
     {
       "file": "server/index.ts",
-      "line": 919,
+      "line": 949,
       "key": "server.codexResetWatchBoolean",
       "category": "ApiError"
     },
@@ -3461,25 +3479,25 @@
     },
     {
       "file": "server/index.ts",
-      "line": 734,
+      "line": 764,
       "key": "server.message193",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 736,
+      "line": 766,
       "key": "server.message194",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 732,
+      "line": 762,
       "key": "server.message198",
       "category": "WorkFileError"
     },
     {
       "file": "server/index.ts",
-      "line": 702,
+      "line": 705,
       "key": "server.message501",
       "category": "ApiError"
     },
@@ -3727,19 +3745,19 @@
     },
     {
       "file": "server/index.ts",
-      "line": 82,
+      "line": 84,
       "text": "remote.json 无效，远程入口未开启",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/index.ts",
-      "line": 91,
+      "line": 93,
       "text": "WORKBENCH_PORT 必须是 1 到 65535 的整数",
       "reason": "日志或启动诊断，不发送到前端"
     },
     {
       "file": "server/index.ts",
-      "line": 300,
+      "line": 302,
       "text": "notify.json 无效，闸门提醒未开启",
       "reason": "日志或启动诊断，不发送到前端"
     },
@@ -4085,6 +4103,13 @@
       "line": 40,
       "text": "/^(send|send message|send prompt|submit|发送|发送消息)[.!]?$/iu",
       "reason": "Matches localized labels on the external Muse website; not AIReins interface copy."
+    },
+    {
+      "file": "server/dir-suggest.ts",
+      "line": 24,
+      "text": "(frozen Kimi directory routing prompt)",
+      "reason": "发送给 Kimi 的已实测提示词，独立于界面语言。",
+      "sha256": "2f9996e3b7a7fa7ff142c6e4d7282f09047eab8c4eeeedad08fb877f739bf0af"
     }
   ]
 }

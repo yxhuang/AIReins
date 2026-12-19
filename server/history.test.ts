@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HistoryIndex, HistoryQueryError } from "./history.js";
 
 const fixture = await mkdtemp(join(tmpdir(), "workbench-history-test-"));
+process.env.WORKBENCH_HOME = join(fixture, "workbench");
+const { HistoryIndex, HistoryQueryError } = await import("./history.js");
+type HistoryIndex = InstanceType<typeof HistoryIndex>;
+const { SUGGEST_CWD } = await import("./dir-suggest.js");
 const roots = {
   claude: join(fixture, "claude"),
   codex: join(fixture, "codex"),
@@ -536,6 +539,18 @@ assert.equal(cwdLast.nextCursor, undefined);
 assert.equal((await cwdHistory.list({ agent: "claude", cwd: "/", limit: 20 })).sessions.length, cwdRows.length);
 assert.equal((await cwdHistory.list({ agent: "codex", cwd: "/a/b", limit: 20 })).sessions.length, 0);
 console.log("history cwd segment filtering / combined query / cursor passed");
+
+const suggestRoot = join(fixture, "suggest-history");
+for (const [id, cwd] of [["session_suggest", SUGGEST_CWD], ["session_sibling", `${SUGGEST_CWD}-project`]]) {
+  const path = join(suggestRoot, "workspace", id);
+  await mkdir(join(path, "agents", "main"), { recursive: true });
+  await writeFile(join(path, "state.json"), JSON.stringify({ id, version: 2, cwd }));
+  await writeJsonl(join(path, "agents", "main", "wire.jsonl"), [
+    { type: "turn.prompt", input: [{ type: "text", text: "Directory suggestion fixture" }] },
+  ]);
+}
+const suggestHistory = new HistoryIndex({ roots: { ...roots, kimi: suggestRoot } });
+assert.deepEqual((await suggestHistory.list({ agent: "kimi", limit: 20 })).sessions.map(s => s.nativeSessionId), ["session_sibling"]);
 
 // 入口偏好关闭时：CLI 默认身份或缺少 entrypoint，创建/导入仍靠注册表正确区分。
 const cliRoot = join(fixture, "cli-default");

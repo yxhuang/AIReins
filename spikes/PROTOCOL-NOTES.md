@@ -377,6 +377,12 @@ app-server → client 请求/通知：
 {"jsonrpc":"2.0","id":30,"method":"session/set_mode","params":{"sessionId":"session_00000000-0000-4000-8000-000000000001","modeId":"default"}}
 ```
 
+### 一次性目录识别（2026-12-19）
+
+目录识别通过独立 `kimi acp` 子进程发起，`initialize` 的 `clientCapabilities` 为空对象。`session/new` 使用专用空目录和空 `mcpServers`。用 `session/set_config_option` 设置 `mode=default`，必须读回 `configOptions` 中的 `mode.currentValue` 才继续，随后尽力设置 `thinking=low`，最后通过 `session/prompt` 发送文字。答案取 `agent_message_chunk`，只接受候选编号。
+
+反向请求按原 ID 回复 `-32601`。收到反向请求或工具调用通知立即发 `session/cancel`，放弃答案。识别限时 10 秒，收尾仍等待 `session/new` 原本的 15 秒 RPC 期限以取得 ID，再用 `{sessionId}` 调用 `session/delete`（另限 5 秒），最后关闭子进程。工作单依据中的实测已确认 `session/cancel` 后可以调用 `session/delete`。
+
 ### 实测方法/更新全量清单（收发双向）
 
 client → Kimi 请求：

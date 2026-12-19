@@ -1315,6 +1315,23 @@ await t("WS 断线和强制换连接均使旧派单映射失效，重连的空�
   }
 });
 
+await t("新建目录锁定只由显式目录打开，离开和返回保留同一份状态", async () => {
+  await withHistoryNavigation([], true, async ({ s, history, flushNavigation }) => {
+    s.navigateNew("/explicit");
+    assert.equal(s.newSessionDir.locked, true);
+    const locked = s.newSessionDir;
+    history.back();
+    await flushNavigation();
+    assert.equal(s.newSessionDir, locked);
+    history.forward();
+    await flushNavigation();
+    assert.equal(s.newSessionDir, locked);
+    s.navigateNew();
+    assert.equal(s.newSessionDir.locked, false);
+    assert.equal(s.newSessionDir.cwd, "");
+  });
+});
+
 await import("./snapshot-paging.test.mjs");
 await import("./session-organization-flow.test.mjs");
 if (!process.exitCode) console.log(`✅ store 流程回归全过（${pass} 例）`);

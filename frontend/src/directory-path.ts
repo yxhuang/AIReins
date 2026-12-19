@@ -1,4 +1,23 @@
 import { getLocale } from "./i18n";
+import type { DirectoryIndex, DirectoryListing } from "./types";
+
+export function isDirectoryPathInput(value: string): boolean {
+  return /^(?:[\/"\\]|[a-z]:)/i.test(value.trim());
+}
+
+export function searchDirectories(index: DirectoryIndex, query: string, limit = 8): string[] {
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) return [];
+  const words = trimmed.split(/\s+/);
+  return index.dirs.flatMap((path, i) => {
+    const normalized = path.replace(/\/+$/, "").toLowerCase();
+    if (!words.every(word => normalized.includes(word))) return [];
+    const name = normalized.slice(normalized.lastIndexOf("/") + 1);
+    return [{ path, nameMatch: words.some(word => name.includes(word)), used: i < index.used }];
+  }).sort((a, b) => Number(b.nameMatch) - Number(a.nameMatch) || Number(b.used) - Number(a.used)
+    || a.path.length - b.path.length).slice(0, limit).map(entry => entry.path);
+}
+
 /** 接受资源管理器的盘符路径（含“复制为路径”的双引号）；保留 Linux 路径中的反斜杠。 */
 export function normalizeDirectoryPath(value: string, windowsPaths = true): string {
   let path = value.trim();
@@ -56,4 +75,3 @@ const dates = new Intl.DateTimeFormat(getLocale(), { year: "numeric", month: "2-
 export function directoryEntryDate(time: number | null | undefined): string {
   return typeof time === "number" && Number.isFinite(time) && !Number.isNaN(new Date(time).getTime()) ? dates.format(time) : "—";
 }
-import type { DirectoryListing } from "./types";

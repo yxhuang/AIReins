@@ -2,6 +2,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 
+export interface DirectorySuggestPrefs { roots: { path: string; depth: number }[]; exclude?: string[] }
+
 export interface WorkbenchPrefs {
   /** 空闲自动释放 worker 的分钟数；0 = 关闭 */
   idleReleaseMinutes: number;
@@ -17,6 +19,7 @@ export interface WorkbenchPrefs {
   claudeCodeEntrypoint?: "claude-vscode";
   /** 目录浏览器主目录；省略时使用 $HOME。 */
   directoryBrowserHome?: string;
+  directorySuggest?: DirectorySuggestPrefs;
   /** Local HTTP(S) proxy for CLI children and self-update Git network commands. */
   proxyUrl?: string;
   /** Legacy alias for proxyUrl, used only when proxyUrl is absent or invalid. */
@@ -57,6 +60,7 @@ export function loadPrefs(): WorkbenchPrefs {
     const idle = record?.idleReleaseMinutes;
     const retention = record?.retentionDays;
     const budget = record?.storageBudgetBytes;
+    const directorySuggest = record?.directorySuggest;
     return {
       idleReleaseMinutes: isValidIdleReleaseMinutes(idle) ? idle : DEFAULT_PREFS.idleReleaseMinutes,
       retentionDays: isValidRetentionDays(retention) ? retention : DEFAULT_PREFS.retentionDays,
@@ -65,6 +69,7 @@ export function loadPrefs(): WorkbenchPrefs {
       ...(validPath(record?.shutdownCommand) ? { shutdownCommand: record!.shutdownCommand as string } : {}),
       ...(record?.claudeCodeEntrypoint === "claude-vscode" ? { claudeCodeEntrypoint: "claude-vscode" as const } : {}),
       ...(validPath(record?.directoryBrowserHome) ? { directoryBrowserHome: record!.directoryBrowserHome as string } : {}),
+      ...(validDirectorySuggest(directorySuggest) ? { directorySuggest } : {}),
       ...(validProxyUrl(record?.codexProxyUrl) ? { codexProxyUrl: record!.codexProxyUrl as string } : {}),
       ...(validProxyUrl(record?.proxyUrl) ? { proxyUrl: record!.proxyUrl as string } : {}),
     };
@@ -84,6 +89,14 @@ function validProxyUrl(value: unknown): value is string {
 
 function validPath(value: unknown): value is string {
   return typeof value === "string" && isAbsolute(value) && !value.includes("\u0000");
+}
+
+function validDirectorySuggest(value: unknown): value is DirectorySuggestPrefs {
+  if (!value || typeof value !== "object") return false;
+  const { roots, exclude } = value as Partial<DirectorySuggestPrefs>;
+  return Array.isArray(roots) && roots.every(root => validPath(root?.path)
+    && Number.isInteger(root.depth) && root.depth >= 1 && root.depth <= 6)
+    && (exclude === undefined || (Array.isArray(exclude) && exclude.every(validPath)));
 }
 
 export function savePrefs(prefs: WorkbenchPrefs): void {

@@ -1,11 +1,11 @@
 import { t } from "../i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { fetchDirectories, fetchHistory, pickWindowsDirectory, pickWindowsFile } from "../api";
+import { fetchDirectories, fetchDirectoryIndex, fetchHistory, pickWindowsDirectory, pickWindowsFile } from "../api";
 import { store } from "../store";
-import { directoryBreadcrumbs, normalizeDirectoryPath, recentDirectoryPaths, sortedDirectoryEntries } from "../directory-path";
+import { directoryBreadcrumbs, isDirectoryPathInput, normalizeDirectoryPath, recentDirectoryPaths, searchDirectories, sortedDirectoryEntries } from "../directory-path";
 import { useStore } from "../useStore";
-import type { DirectoryListing, HistorySession } from "../types";
+import type { DirectoryIndex, DirectoryListing, HistorySession } from "../types";
 import { useAnchoredMenu } from "./useAnchoredMenu";
 import { DirectoryTable } from "./DirectoryTable";
 import { useModalFocus } from "./modal-focus";
@@ -84,7 +84,7 @@ export function DirectoryBrowser({ initialPath, onSelect, onClose, mode = "dir",
 }
 
 /** 弹窗与右侧面板共用导航、请求和列表；宿主决定点击文件后的行为。 */
-export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSelectFile, onEntryMenu, onSelectDirectory, allowWindowsPicker = false, onPathChange, onPathLost, onBrowseHistory, navigationHistory, registerBrowserBack, navTarget, afterLocation, showHidden = true, upIcon = false, collapsible = false }: {
+export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSelectFile, onEntryMenu, onSelectDirectory, allowWindowsPicker = false, onPathChange, onNavigatingChange, onPathLost, onBrowseHistory, navigationHistory, registerBrowserBack, navTarget, afterLocation, showHidden = true, upIcon = false, collapsible = false }: {
   initialPath: string;
   /** 只在点击刷新时对齐此目录；变化时不自动导航。 */
   refreshPath?: string;
@@ -94,7 +94,8 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
   onEntryMenu?: (entry: { path: string; root: string; name: string; folder: boolean }, x: number, y: number) => void;
   onSelectDirectory?: (path: string) => void;
   allowWindowsPicker?: boolean;
-  onPathChange?: (path: string) => void;
+  onPathChange?: (path: string, byUser: boolean) => void;
+  onNavigatingChange?: (active: boolean) => void;
   /** 导航失败、列表被清空时调用（新建表单借此不沿用上一个目录）。 */
   onPathLost?: () => void;
   onBrowseHistory?: (path: string) => void;
@@ -121,6 +122,14 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
   const normalizePath = (value: string) => normalizeDirectoryPath(value, windowsPaths);
   const [address, setAddress] = useState(() => normalizePath(initialPath));
   const [addressEditing, setAddressEditing] = useState(false);
+  const [addressFocused, setAddressFocused] = useState(false);
+  const [dirIndex, setDirIndex] = useState<DirectoryIndex | null>();
+  const indexSupported = useStore(value => typeof value.meta?.directorySuggest === "boolean");
+  const indexAvailable = collapsible && (dirIndex !== null && (dirIndex !== undefined || indexSupported));
+  const [activeMatch, setActiveMatch] = useState(0);
+  const skipAddressBlur = useRef(false);
+  const addressComposing = useRef(false);
+  const matchListId = useId();
   const [recentOpen, setRecentOpen] = useState(false);
   const [listOpen, setListOpen] = useState(!collapsible);
   const listRef = useRef<HTMLDivElement>(null);
@@ -147,11 +156,19 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
   useAnchoredMenu({ open: recentOpen, rootRef: addressRoot, buttonRef: recentButton, panelRef: recentMenu,
     close: closeRecent, initialFocus: "button" });
   const requestId = useRef(0);
+  const initialLoad = useRef({ initialPath, includeFiles });
+  const navigating = useRef(false);
+  const navigatingCallback = useRef(onNavigatingChange);
+  navigatingCallback.current = onNavigatingChange;
   const [windowsHistory, setWindowsHistory] = useState<HistorySession[]>([]);
   const [pickerBusy, setPickerBusy] = useState(false);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const nativePicker = useStore(value => allowWindowsPicker && value.meta?.capabilities?.windowsDirectoryPicker === true);
   const busy = loading || pickerBusy;
+  const searching = collapsible && !!dirIndex && addressFocused && !recentOpen && !busy
+    && !!address.trim() && !isDirectoryPathInput(address);
+  const matches = searching ? searchDirectories(dirIndex!, address) : [];
+  const selectedMatch = Math.min(activeMatch, matches.length - 1);
   const sessions = useStore(value => value.sessions);
   const [savedCwd] = useState(() => {
     try { return localStorage.getItem("workbench-last-cwd") ?? ""; } catch { return ""; }
@@ -167,28 +184,36 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
     return () => { active = false; };
   }, [windowsPaths]);
 
-  function recordPath(path: string, back = false) {
+  function setNavigating(active: boolean) {
+    if (active === navigating.current) return;
+    navigating.current = active;
+    navigatingCallback.current?.(active);
+  }
+
+  function recordPath(path: string, back = false, byUser = true) {
     const visited = navigationHistory?.current;
     if (visited) {
       if (back && visited.at(-2) === path) visited.pop();
       else if (visited.at(-1) !== path) visited.push(path);
     }
-    onPathChange?.(path);
+    onPathChange?.(path, byUser);
   }
 
   /** fallback：path 读不了时改去哪（undefined = 不回退；"" = 主目录） */
-  async function load(path?: string, fallback?: string, back = false) {
+  async function load(path?: string, fallback?: string, back = false, byUser = true) {
     setRecentOpen(false);
+    setAddressFocused(false);
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
+    setNavigating(byUser);
     try {
       const result = await fetchDirectories(path, includeFiles);
       if (id !== requestId.current) return;
       setListing(result);
       setAddress(result.path);
       setAddressEditing(false);
-      recordPath(result.path, back);
+      recordPath(result.path, back, byUser);
     } catch (cause) {
       if (id !== requestId.current) return;
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -199,7 +224,7 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
           setListing(home);
           setAddress(home.path);
           setAddressEditing(false);
-          recordPath(home.path);
+          recordPath(home.path, false, byUser);
           setError(t("ui.DirectoryBrowser.cannot_browse_opened_instead", { p0: String(path), p1: (message), p2: (home.path) }));
         } catch (homeCause) {
           if (id !== requestId.current) return;
@@ -210,17 +235,22 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
         setError(message);
       }
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) {
+        setLoading(false);
+        setNavigating(false);
+      }
     }
   }
 
   useEffect(() => {
     const path = normalizePath(initialPath);
+    const byUser = initialLoad.current.initialPath !== initialPath || initialLoad.current.includeFiles !== includeFiles;
+    initialLoad.current = { initialPath, includeFiles };
     if (collapsible) {
-      if (path) void load(path);
+      if (path) void load(path, undefined, false, byUser);
       else setLoading(false);
-    } else void load(path || undefined, path ? "" : undefined);
-    return () => { requestId.current += 1; };
+    } else void load(path || undefined, path ? "" : undefined, false, byUser);
+    return () => { requestId.current += 1; setNavigating(false); };
     // 宿主在会话切换时重新挂载；后续目录导航由按钮触发。
   }, [initialPath, includeFiles]);
 
@@ -242,6 +272,18 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
     if (busy) return;
     setRecentOpen(false);
     setAddressEditing(true);
+  }
+
+  function restoreAddress() {
+    setAddress(listing?.path ?? "");
+    setAddressEditing(false);
+  }
+
+  function openMatch(path: string) {
+    skipAddressBlur.current = true;
+    setListOpen(false);
+    setAddress(path);
+    void load(path);
   }
 
   function goUp() { if (listing?.parent) void load(listing.parent); }
@@ -315,19 +357,59 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
               <button type="button" className="dir-address-edit" aria-label={t("ui.DirectoryBrowser.edit_directory_path")}
                 title={t("ui.DirectoryBrowser.enter_or_paste_a_full_path")} disabled={busy} onClick={editAddress} />
             </div> : <input ref={addressInput} type="text" className="mono" aria-label={t("ui.DirectoryBrowser.directory_path")} value={address} disabled={busy}
-              placeholder={windowsPaths ? t("ui.DirectoryBrowser.paste_a_windows_or_linux_folder_path") : t("ui.DirectoryBrowser.paste_a_folder_path")} title={t("ui.DirectoryBrowser.paste_a_directory_path_and_press_enter")} spellCheck={false} enterKeyHint="go"
-              onFocus={() => setRecentOpen(false)}
-              onChange={(event) => setAddress(event.target.value)}
+              role={dirIndex && collapsible ? "combobox" : undefined} aria-autocomplete={dirIndex && collapsible ? "list" : undefined}
+              aria-expanded={dirIndex && collapsible ? matches.length > 0 : undefined}
+              aria-controls={matches.length ? matchListId : undefined}
+              aria-activedescendant={selectedMatch >= 0 ? `${matchListId}-${selectedMatch}` : undefined}
+              placeholder={indexAvailable ? t("ui.DirectoryBrowser.search_or_paste_a_folder_path")
+                : windowsPaths ? t("ui.DirectoryBrowser.paste_a_windows_or_linux_folder_path") : t("ui.DirectoryBrowser.paste_a_folder_path")} title={t("ui.DirectoryBrowser.paste_a_directory_path_and_press_enter")} spellCheck={false} enterKeyHint="go"
+              onFocus={() => {
+                setRecentOpen(false);
+                if (!collapsible) return;
+                skipAddressBlur.current = false;
+                setAddressFocused(true);
+                setActiveMatch(0);
+                void fetchDirectoryIndex().then(setDirIndex, () => setDirIndex(null));
+              }}
+              onBlur={event => {
+                if (!collapsible || document.activeElement === event.currentTarget
+                  || (!event.relatedTarget && !document.hasFocus())) return;
+                setAddressFocused(false);
+                addressComposing.current = false;
+                const skip = skipAddressBlur.current;
+                skipAddressBlur.current = false;
+                if (skip || busy || !indexAvailable) return;
+                const path = normalizePath(address);
+                if (!addressRoot.current?.contains(event.relatedTarget) && isDirectoryPathInput(address) && path !== listing?.path) {
+                  void load(path);
+                } else restoreAddress();
+              }}
+              onChange={event => { setAddress(event.target.value); setActiveMatch(0); }}
+              onCompositionStart={() => { addressComposing.current = true; }}
+              onCompositionEnd={() => { addressComposing.current = false; }}
               onKeyDown={(event) => {
+                if (collapsible && (event.nativeEvent.isComposing || addressComposing.current || event.keyCode === 229)) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
                   event.stopPropagation();
-                  if (!busy && address.trim()) void load(normalizePath(address));
-                } else if (event.key === "Escape" && listing) {
+                  if (searching) {
+                    const path = matches[selectedMatch];
+                    if (path) openMatch(path);
+                  } else if (!busy && address.trim() && (!indexAvailable || isDirectoryPathInput(address))) {
+                    skipAddressBlur.current = true;
+                    void load(normalizePath(address));
+                  }
+                } else if (searching && (event.key === "ArrowDown" || event.key === "ArrowUp") && matches.length) {
                   event.preventDefault();
                   event.stopPropagation();
-                  setAddress(listing.path);
-                  setAddressEditing(false);
+                  const next = (selectedMatch + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+                  setActiveMatch(next);
+                  document.getElementById(`${matchListId}-${next}`)?.scrollIntoView({ block: "nearest" });
+                } else if (event.key === "Escape" && (listing || indexAvailable)) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  skipAddressBlur.current = true;
+                  restoreAddress();
                   addressRoot.current?.focus();
                 }
               }} />}
@@ -350,6 +432,11 @@ export function DirectoryContents({ initialPath, refreshPath, includeFiles, onSe
               {recentPaths.map(path => <button type="button" className="dir-recent-option mono" role="menuitem" title={path} key={path}
                 onClick={() => { setRecentOpen(false); if (collapsible) setListOpen(false); void load(path).then(() => addressRoot.current?.focus()); }}>{path}</button>)}
             </div>}
+            {searching && (matches.length ? <div className="dir-recent-menu" id={matchListId} role="listbox" aria-label={t("ui.DirectoryBrowser.matching_folders")}>
+              {matches.map((path, i) => <button type="button" className="dir-recent-option mono" role="option" tabIndex={-1}
+                id={`${matchListId}-${i}`} aria-selected={i === selectedMatch} key={path} title={path}
+                onMouseDown={event => event.preventDefault()} onClick={() => openMatch(path)}>{path}</button>)}
+            </div> : <div className="dir-recent-menu" role="status"><div className="dir-recent-heading">{t("ui.DirectoryBrowser.no_matching_folders")}</div></div>)}
           </div>
           {onBrowseHistory && <button className="btn dir-history-button" type="button" disabled={busy || !listing}
             title={listing ? t("ui.DirectoryBrowser.view_conversations_in_and_its_subdirectories", { p0: (listing.path) }) : t("ui.DirectoryBrowser.browse_a_directory_first")}

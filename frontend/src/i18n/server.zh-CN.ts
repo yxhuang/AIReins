@@ -507,5 +507,8 @@ const messages: Record<string, string> = {
   "server.session_move.kimi_unverified": "无法核验 Kimi 原生会话，未移动",
   "server.antigravity.delete_unavailable": "Antigravity 当前没有已核实的单会话彻底删除接口；请使用「移除」。",
   "server.antigravity.compact_unavailable": "Antigravity 当前未提供 compact 命令",
+  "server.directory_suggest.invalid": "找目录需要非空消息和绝对路径",
+  "server.directory_suggest.disabled": "此主机未启用自动找目录",
+  "server.directory_suggest.failed": "未能找到合适的目录",
 };
 export default messages;

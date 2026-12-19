@@ -193,6 +193,8 @@ export class HistoryIndex {
   }
 
   async list(input: HistoryListInput): Promise<HistoryListResult> {
+    // Load after persistence initializes, since its native replay also uses history.
+    const { SUGGEST_CWD } = await import("./dir-suggest.js");
     const started = Date.now();
     const agents = input.agent ? [input.agent] : AGENTS;
     const cursor = input.cursor ? decodeCursor(input.cursor) : undefined;
@@ -220,7 +222,7 @@ export class HistoryIndex {
       }
       const session = await this.parseCandidate(candidate);
       let hasUserMessage = false;
-      if (session) {
+      if (session && session.cwd !== SUGGEST_CWD) {
         try {
           const found = await this.hasUserMessage(candidate, deadline);
           if (found === undefined) { truncated = true; break; }
@@ -238,6 +240,7 @@ export class HistoryIndex {
         skipped += 1;
         continue;
       }
+      if (session.cwd === SUGGEST_CWD) continue;
       if (!hasUserMessage) {
         empty += 1;
         continue;

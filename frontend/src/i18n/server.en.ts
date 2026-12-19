@@ -507,5 +507,8 @@ const messages: Record<string, string> = {
   "server.session_move.kimi_unverified": "Could not verify the native Kimi session; nothing was moved",
   "server.antigravity.delete_unavailable": "Antigravity has no verified API to permanently delete a single session. Use “Remove”.",
   "server.antigravity.compact_unavailable": "Antigravity has not provided a compact command",
+  "server.directory_suggest.invalid": "Directory suggestions require a message and an absolute path",
+  "server.directory_suggest.disabled": "Directory suggestions are disabled on this host",
+  "server.directory_suggest.failed": "Could not find a suitable directory",
 };
 export default messages;

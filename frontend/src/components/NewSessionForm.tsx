@@ -7,8 +7,10 @@ import { shallowEqual, useStore } from "../useStore";
 import { ConfigPills, PlusIcon, SendIcon, type MenuGroup } from "./ConfigMenu";
 import { configOptionsForModel, modelConfigPatch, newSessionConfig, pillText, resolveNewSessionConfig } from "../config-view";
 import { DirectoryContents } from "./DirectoryBrowser";
+import { DirectorySuggest } from "./DirectorySuggest";
 import { normalizeDirectoryPath } from "../directory-path";
-import { uploadAttachment } from "../api";
+import { suggestDirectory, uploadAttachment } from "../api";
+import { applyAnswer, bindDirSuggest, lockDirSuggest, newDirSuggest, sameTask, shouldAsk, submitAction, suggestable, suggestionChoices, suggestionNotice, type DirSuggestState } from "../dir-suggest";
 import { AgentIcon } from "./AgentIcon";
 import { attachmentMention, prepareImageForUpload, type Attachment } from "../attachments";
 import { filterCommands, noteCommandUsed } from "../commands";
@@ -18,6 +20,7 @@ import { insertFileMention, planFileMention } from "./FilePanel";
 import { rememberComposerInput, useComposerHistory } from "../composer-history";
 
 type NewAttachment = Attachment & { file?: File };
+type DirectoryRequest = { text: string; controller: AbortController };
 
 const CWD_STORAGE_KEY = "workbench-last-cwd";
 const DEFAULT_NEW_SESSION_AGENT = "antigravity";
@@ -50,6 +53,7 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
   const sessions = useStore(value => value.sessions);
   const initialCwd = useStore(value => value.newSessionCwd);
   const cwdRequest = useStore(value => value.newSessionRequest);
+  const dirState = useStore(value => value.newSessionDir);
   const fileMentionRequest = useStore(value => value.fileMentionRequest);
   const [cwd, setCwd] = useState(() => initialCwd ?? pickInitialCwd());
   const [agent, setAgent] = useState<AgentKind>(DEFAULT_NEW_SESSION_AGENT);
@@ -71,8 +75,20 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
   const [composing, setComposing] = useState(false);
   const [selectedCommand, setSelectedCommand] = useState(0);
   const createdSession = useRef<SessionRecord | null>(null);
+  const creationLock = useRef<DirSuggestState | null>(null);
   const submitting = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const enabled = meta?.directorySuggest === true;
+  const addressArea = useRef<HTMLFieldSetElement>(null);
+  const navigating = useRef(false);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [recognizing, setRecognizing] = useState(false);
+  const [pendingSend, setPendingSend] = useState(false);
+  const waiting = useRef(false);
+  const userEdit = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const request = useRef<DirectoryRequest | null>(null);
+  const [answer, setAnswer] = useState<{ request: DirectoryRequest; paths: string[] | null } | null>(null);
   const commands = useStore(value => newSessionCommands(agent, cwd, value.sessions, value.commands), shallowEqual);
   const slashQuery = /^[\/、]([^\s]*)$/.exec(message)?.[1] ?? null;
   const slashOpen = !busy && !dismissed && !composing && commands.length > 0 && (slashMenuOpen || slashQuery !== null);
@@ -97,35 +113,100 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
   const options = meta?.drivers[agent]?.options ?? [];
   const config = resolveNewSessionConfig(agent, configSel, options);
   const windowsPaths = meta?.capabilities.windowsPaths === true;
+  const setWaiting = (value: boolean) => {
+    waiting.current = value;
+    setPendingSend(value);
+  };
+  const abandonRequest = () => {
+    clearTimeout(timer.current);
+    const inFlight = request.current;
+    request.current = null;
+    inFlight?.controller.abort();
+  };
+  const stopDirectoryWork = () => {
+    abandonRequest();
+    userEdit.current = false;
+    setRecognizing(false);
+    setWaiting(false);
+  };
+  const lockDirectory = (path: string, keepPicks: boolean) => {
+    stopDirectoryWork();
+    const locked = lockDirSuggest(store.newSessionDir, path, keepPicks);
+    store.setNewSessionDir(locked);
+    return locked;
+  };
+  const recognize = (text: string) => {
+    const state = store.newSessionDir;
+    if (store.meta?.directorySuggest !== true || !state.cwd.trim() || createdSession.current || !shouldAsk(state, text)) return;
+    if (request.current && sameTask(request.current.text, text)) return;
+    abandonRequest();
+    const next = { text, controller: new AbortController() };
+    request.current = next;
+    setRecognizing(true);
+    const receive = (paths: string[] | null) => {
+      if (request.current === next) setAnswer({ request: next, paths });
+    };
+    void suggestDirectory(text, state.original || state.cwd, next.controller.signal).then(receive, () => receive(null));
+  };
   const applyCwd = (path: string) => {
     setCwd(path);
     store.setNewSessionCwd(path);
     if (path !== cwd) setBrowse(previous => ({ key: previous.key + 1, from: path }));
   };
-  const navigateCwd = (path: string) => {
+  const navigateCwd = (path: string, byUser: boolean) => {
+    if (byUser) lockDirectory(path, false);
+    else {
+      const state = store.newSessionDir;
+      if (state.cwd !== path) {
+        const normalized = { ...state, cwd: path };
+        if (creationLock.current === state) creationLock.current = normalized;
+        store.setNewSessionDir(normalized);
+      }
+    }
     cwdTouched.current = true;
     setCwd(path);
     store.setNewSessionCwd(path);
   };
 
   // 显式目录请求可重复发起；只换目录与焦点，保留首条消息、agent 和配置。
-  useEffect(() => {
+  useLayoutEffect(() => {
+    stopDirectoryWork();
     const requested = lastCwdRequest.current !== cwdRequest;
     lastCwdRequest.current = cwdRequest;
     if (requested || !cwdTouched.current) {
-      if (!createdSession.current) applyCwd(initialCwd ?? pickInitialCwd());
+      if (!createdSession.current) {
+        const next = initialCwd ?? pickInitialCwd();
+        store.setNewSessionDir(bindDirSuggest(store.newSessionDir, next));
+        applyCwd(next);
+      }
       cwdTouched.current = false;
     }
     // 手机进新建页不弹输入法，免得遮住目录选择（用户 10-17）
     if (!window.matchMedia("(max-width: 720px), (pointer: coarse)").matches) textareaRef.current?.focus();
+    return abandonRequest;
   }, [cwdRequest]);
 
   // meta / 会话列表晚到时补填；手动选择以后不再覆盖。
   useEffect(() => {
     if (cwdTouched.current || cwd) return;
     const next = pickInitialCwd();
-    if (next) applyCwd(next);
+    if (next) {
+      store.setNewSessionDir(bindDirSuggest(store.newSessionDir, next));
+      applyCwd(next);
+    }
   }, [cwd, meta, sessions]);
+
+  useLayoutEffect(() => { setWaiting(false); }, [message, agent, configSel, attachments]);
+  useEffect(() => { if (!enabled) stopDirectoryWork(); }, [enabled]);
+  useLayoutEffect(() => {
+    if (!composing && userEdit.current) {
+      userEdit.current = false;
+      if (enabled && cwd && !createdSession.current && shouldAsk(store.newSessionDir, message)) {
+        timer.current = setTimeout(() => recognize(message), 2_000);
+      }
+    }
+    return () => clearTimeout(timer.current);
+  }, [message, composing]);
 
   useEffect(() => {
     const field = textareaRef.current;
@@ -143,6 +224,7 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
     if (!store.consumeFileMention(fileMentionRequest.version) || busy) return;
     const plan = planFileMention({ cwd: normalizeDirectoryPath(cwd, windowsPaths), status: "idle" }, attachEnabled, fileMentionRequest.path);
     if (plan.path === null) { setError(plan.reason); return; }
+    if (!createdSession.current) lockDirectory(cwd, true);
     const next = insertFileMention(message, textareaRef.current?.selectionStart ?? message.length, plan.path);
     pendingMentionCursor.current = next.cursor;
     setMessage(next.text);
@@ -191,12 +273,22 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
     textareaRef.current?.focus();
   };
   const submit = async (requestedInfo?: SessionInfoKind, consumeCommand = false, panelCommand?: string) => {
-    if (!cwd.trim() || submitting.current) return;
+    if (!cwd.trim() || submitting.current || navigating.current) return;
     const text = message.trim();
     const typedInfo = newSessionInfoKind(agent, text);
     const info = requestedInfo ?? typedInfo;
     if (agent === "codex" && text.startsWith("/") && (!/^\/review(?:\s|$)/.test(text) || attachments.length > 0)) {
       setError(t("ui.SessionView.unknown_codex_command_or_command_with_attachments")); return;
+    }
+    if (enabled && !info && !createdSession.current) {
+      if (waiting.current) return;
+      const action = submitAction(store.newSessionDir, message, Date.now());
+      if (action === "look") return;
+      if (action === "wait") {
+        setWaiting(true);
+        recognize(message);
+        return;
+      }
     }
     submitting.current = true;
     setBusy(true);
@@ -207,6 +299,8 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
       cwd: normalizeDirectoryPath(cwd, windowsPaths),
       ...(Object.keys(config).length > 0 ? { config } : {}),
     };
+    const beforeCreate = store.newSessionDir;
+    if (!createdSession.current) creationLock.current = lockDirectory(cwd, true);
     try {
       const session = createdSession.current ?? await store.create(input);
       createdSession.current = session;
@@ -239,18 +333,44 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
       }
       try { localStorage.setItem(CWD_STORAGE_KEY, session.cwd); } catch { /* 仅本次不记忆 */ }
       store.clearDraft(NEW_SESSION_DRAFT_ID);
+      store.setNewSessionDir(newDirSuggest());
       for (const attachment of store.newSessionAttachments) if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
       store.newSessionAttachments = [];
       store.navigateCreatedSession(session.id, info ?? undefined);
     } catch (e) {
+      if (!createdSession.current && store.newSessionDir === creationLock.current) {
+        store.setNewSessionDir({ ...beforeCreate, cwd: creationLock.current.cwd });
+      }
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      creationLock.current = null;
       submitting.current = false;
       setBusy(false);
     }
   };
 
-  return <form className={`new-form agent-${agent}`} onSubmit={event => { event.preventDefault(); void submit(); }}>
+  useEffect(() => {
+    if (!answer || request.current !== answer.request) return;
+    request.current = null;
+    setAnswer(null);
+    setRecognizing(false);
+    const wasWaiting = waiting.current;
+    setWaiting(false);
+    if (!enabled || !sameTask(answer.request.text, message)) return;
+    const area = addressArea.current;
+    // 列表展开后会一直留着：焦点已回到别处或正等着发送时不算在选目录。Safari 点按钮不给焦点，落在 body 上仍按在选处理。
+    const browsing = !wasWaiting && !!area?.querySelector(".dir-list") && (document.activeElement ?? document.body) === document.body;
+    const hold = navigating.current || browsing || !!area?.contains(document.activeElement) || !!area?.querySelector(".dir-recent-menu");
+    const now = Date.now();
+    const prior = store.newSessionDir;
+    const next = applyAnswer(prior, { text: answer.request.text, paths: answer.paths }, { hold, now });
+    store.setNewSessionDir(next);
+    if (next.cwd !== prior.cwd) applyCwd(next.cwd);
+    else if (wasWaiting && next.cwd === cwd && !next.failed && submitAction(next, message, now) === "send") void submit();
+  }, [answer]);
+
+  return <form className={`new-form agent-${agent}`} onSubmit={event => { event.preventDefault(); void submit(); }}
+    onKeyDownCapture={event => { if (event.key === "Escape") setWaiting(false); }}>
     <div className="new-form-head">
       {children}
       <div className="new-agents" role="group" aria-label={t("ui.Sidebar.select_agent")}>
@@ -279,9 +399,11 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
         {attachments.length > 20 && <span className="mention-missing">{t("ui.SessionView.attachments_and_references_total_over_extra_items_sentence", { p0: 20 })}</span>}
       </div>}
       <div className="composer-input">
-        <textarea ref={textareaRef} value={message} onChange={event => { history.reset(); setMessage(event.target.value); setDismissed(false); }} rows={3}
+        <textarea ref={textareaRef} value={message} onChange={event => {
+          userEdit.current = true; setWaiting(false); history.reset(); setMessage(event.target.value); setDismissed(false);
+        }} rows={3}
           aria-label={t("ui.Sidebar.first_message_optional")} placeholder={t("ui.Sidebar.first_message_optional")}
-          disabled={busy} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+          disabled={busy} onCompositionStart={() => { setWaiting(false); setComposing(true); }} onCompositionEnd={() => setComposing(false)}
           onPaste={event => {
             if (!attachEnabled || !event.clipboardData.files.length) return;
             event.preventDefault(); addFiles(Array.from(event.clipboardData.files));
@@ -304,6 +426,14 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
           title={t("ui.SessionView.append", { p0: refineCommand })} aria-label={t("ui.SessionView.append", { p0: refineCommand })}
           onPointerDown={event => event.preventDefault()} onClick={appendRefine}>R</button>}
       </div>
+      {enabled && <DirectorySuggest cwd={cwd} choices={suggestionChoices(dirState)} notice={suggestionNotice(dirState, message, Date.now())}
+        recognizing={recognizing} pendingSend={pendingSend} canFind={suggestable(message)} disabled={busy || directoryLoading || !!createdSession.current}
+        onFind={() => {
+          stopDirectoryWork();
+          store.setNewSessionDir(bindDirSuggest(newDirSuggest(), cwd));
+          recognize(message);
+        }} onPick={path => { lockDirectory(path, true); applyCwd(path); }}
+        onUseCurrent={() => { lockDirectory(cwd, true); void submit(); }} />}
       <div className="cfg-bar">
         <button type="button" className="attach-btn" disabled={!attachEnabled}
           title={t("ui.SessionView.add_attachments_photos_screenshots_or_files_on")} aria-label={t("ui.SessionView.add_attachment")}
@@ -313,7 +443,7 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
           aria-label={t("ui.SlashMenu.browse_slash_commands")} aria-haspopup="listbox" aria-expanded={slashOpen}
           onClick={() => { setSlashMenuOpen(value => !value); setDismissed(false); textareaRef.current?.focus(); }}>/</button>
         <NewConfigPills options={options} selected={config} onChange={setConfigSel} agent={agent} busy={busy || !!createdSession.current} />
-        <button type="submit" className="send-btn new-submit" disabled={busy || !cwd.trim()}
+        <button type="submit" className="send-btn new-submit" disabled={busy || !cwd.trim() || directoryLoading}
           aria-label={t("ui.Sidebar.create_and_open")} title={t("ui.Sidebar.create_and_open")} aria-busy={busy}>
           {busy ? <span className="new-send-busy" role="status" aria-label={t("ui.Sidebar.creating")}>…</span> : <SendIcon />}
         </button>
@@ -332,10 +462,16 @@ export function NewSessionForm({ children }: { children?: ReactNode }) {
       addFiles(Array.from(event.target.files ?? [])); event.target.value = "";
     }} />
     <div className="new-form-foot">
-      <fieldset className="new-project-row" aria-label={t("ui.NewSessionForm.project")} disabled={busy || !!createdSession.current}>
+      <fieldset ref={addressArea} className="new-project-row" aria-label={t("ui.NewSessionForm.project")} disabled={busy || !!createdSession.current}
+        onFocusCapture={() => setWaiting(false)} onPointerDownCapture={() => setWaiting(false)}>
         {/* 读不了的目录清空选择，免得带着旧目录误建会话 */}
         <DirectoryContents key={browse.key} initialPath={browse.from} includeFiles={false} collapsible allowWindowsPicker
-          onSelectFile={() => {}} onPathChange={navigateCwd} onPathLost={() => navigateCwd("")} />
+          onSelectFile={() => {}} onPathChange={navigateCwd} onPathLost={() => { stopDirectoryWork(); navigateCwd("", false); }}
+          onNavigatingChange={active => {
+            navigating.current = active;
+            setDirectoryLoading(active);
+            if (active) setWaiting(false);
+          }} />
       </fieldset>
       {!cwd.trim() && <p className="new-hint">{t("ui.Sidebar.enter_a_working_directory_first")}</p>}
       {error && <p className="new-error" role="alert">{error}</p>}

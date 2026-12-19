@@ -806,6 +806,15 @@ body.resizing {
 .new-form .composer-box .attach-bar { margin: 16px 16px 0; }
 .new-form .cfg-bar { padding: 4px 12px 8px; gap: 4px; }
 .new-form .cfg-bar .send-btn { width: 36px; height: 36px; }
+.new-dir-suggest { display: flex; align-items: center; gap: 6px; height: 36px; padding-inline: 12px; }
+.new-dir-results, .new-dir-choices { display: flex; align-items: center; gap: 4px; }
+.new-dir-results { min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; white-space: nowrap; color: var(--text-muted); font-size: 13px; }
+.new-dir-suggest .cfg-pill { flex: 0 0 auto; min-height: 30px; }
+.new-dir-suggest [aria-pressed="true"] { background: var(--surface-sunk); color: var(--text); }
+@media (pointer: coarse) {
+  .new-dir-suggest { height: 46px; }
+  .new-dir-suggest .cfg-pill { min-height: 44px; }
+}
 .new-command-panel .cmd-item { width: 100%; border: none; background: transparent; color: var(--text); font: inherit; text-align: left; }
 /* 项目选择：内嵌地址栏即工作目录；WSL/Windows 在左下，列表开关在右下，列表默认收起、内部滚动 */
 .new-project-row { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -923,7 +932,7 @@ body.resizing {
 .dir-recent-menu { position: absolute; top: calc(100% + 6px); left: -1px; right: -1px; max-height: min(240px, 40dvh); overflow-y: auto; padding: 4px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
 .dir-recent-heading { padding: 4px 8px; color: var(--text-faint); font: 12px/1.4 var(--font-ui); }
 .dir-recent-option { display: block; width: 100%; min-height: 30px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 12px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.dir-recent-option:hover, .dir-recent-option:focus-visible { background: var(--surface-sunk); outline-offset: -2px; }
+.dir-recent-option:hover, .dir-recent-option:focus-visible, .dir-recent-option[aria-selected="true"] { background: var(--surface-sunk); outline-offset: -2px; }
 .dir-location input {
   flex: 1; min-width: 0; width: 0;
   padding: 8px; border: 0; border-radius: var(--radius);

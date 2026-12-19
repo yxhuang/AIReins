@@ -11,7 +11,7 @@ import { createReadStream, statSync } from "node:fs";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { acceptsGzip, compressResponse } from "./response-compression.js";
@@ -20,6 +20,8 @@ import { checkAccess, loadRemoteConfig, localPolicy, remotePolicy, saveRemoteTer
 import { countActiveDispatchesBySession, DispatchQueryError, getDispatch, getDispatchLog, getDispatchMessages, listDispatchOverview, listDispatchHistory, listParentDispatches, rootDirectory as dispatchDirectory } from "./dispatches.js";
 import { log } from "./logger.js";
 import { DirListError, listDirectories } from "./dir-list.js";
+import { directoryIndex, isExcluded } from "./dir-index.js";
+import { suggestDirectories } from "./dir-suggest.js";
 import { pickWindowsDirectory, pickWindowsFile, WindowsPickerError, windowsPickerEnabled } from "./windows-directory-picker.js";
 import { openSystemWorkPath, systemOpenEnabled } from "./system-open.js";
 import { normalizeFileQuery, searchFiles } from "./file-search.js";
@@ -551,6 +553,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
       const meta = await getMeta();
       await respond(response, 200, 0, "success", {
         ...meta,
+        directorySuggest: Boolean(loadPrefs().directorySuggest),
         claudeDefaults: readClaudeDefaultSettings(),
         hostName: getServerHostName(REMOTE_CONFIG?.origin),
         remoteTerminalEnabled: REMOTE_CONFIG ? REMOTE_CONFIG.terminal === true : undefined,
@@ -713,6 +716,33 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
         if (error instanceof WorkFileError) throw new ApiError(error.status, error.status * 100 + 90, error.message);
         throw error;
       }
+    } else if (method === "GET" && url.pathname === "/api/fs/dir-index") {
+      const index = await directoryIndex(manager.listProjectOrder(), loadPrefs().directorySuggest);
+      await respond(response, 200, 0, "success", index, requestId);
+    } else if (method === "POST" && url.pathname === "/api/fs/suggest-directory") {
+      const invalid = () => new ApiError(400, 40038, "找目录需要非空消息和绝对路径");
+      const body = await readJson(request).catch(error => {
+        if (error instanceof ApiError && error.status === 400) throw invalid();
+        throw error;
+      }) as { text?: unknown; current?: unknown } | null;
+      if (typeof body?.text !== "string" || !body.text.trim() || typeof body.current !== "string"
+        || !isAbsolute(body.current) || body.current.includes("\u0000")) throw invalid();
+      const directoryPrefs = loadPrefs().directorySuggest;
+      if (!directoryPrefs) throw new ApiError(404, 40438, "此主机未启用自动找目录");
+      const controller = new AbortController();
+      const clientClosed = () => { if (!response.writableFinished) controller.abort(); };
+      response.once("close", clientClosed);
+      if (response.destroyed) clientClosed();
+      try {
+        const paths = isExcluded(body.current, directoryPrefs) ? [] : await suggestDirectories(
+          { text: body.text, current: body.current }, await directoryIndex(manager.listProjectOrder(), directoryPrefs), controller.signal);
+        if (!controller.signal.aborted) await respond(response, 200, 0, "success", { paths }, requestId);
+      } catch {
+        if (!controller.signal.aborted) throw new ApiError(502, 50238, "未能找到合适的目录");
+      } finally {
+        response.off("close", clientClosed);
+      }
+      if (controller.signal.aborted) return;
     } else if (method === "GET" && url.pathname === "/api/fs/dirs") {
       try {
         const files = url.searchParams.get("files");

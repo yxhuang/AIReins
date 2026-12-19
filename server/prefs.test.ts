@@ -34,6 +34,19 @@ const localPrefs = { idleReleaseMinutes: 15, retentionDays: 7, shutdownCommand: 
   codexProxyUrl: "http://localhost:18080", proxyUrl: "http://localhost:18081" };
 savePrefs(localPrefs);
 assert.deepEqual(loadPrefs(), localPrefs, "本机可选字段持久化往返");
+const directorySuggest = { roots: [{ path: "/opt/projects", depth: 2 }], exclude: ["/opt/projects/private"] };
+savePrefs({ ...localPrefs, directorySuggest });
+assert.deepEqual(loadPrefs(), { ...localPrefs, directorySuggest });
+savePrefs({ ...loadPrefs(), idleReleaseMinutes: 5 });
+assert.deepEqual(loadPrefs(), { ...localPrefs, idleReleaseMinutes: 5, directorySuggest });
+savePrefs({ ...localPrefs, directorySuggest: { roots: [] } });
+assert.deepEqual(loadPrefs().directorySuggest, { roots: [] });
+for (const invalid of [null, { roots: "/opt/projects" }, { roots: [null] },
+  { roots: [{ path: "relative", depth: 1 }] }, { roots: [], exclude: ["relative"] },
+  ...[0, 7, 1.5, "2"].map(depth => ({ roots: [{ path: "/opt/projects", depth }] }))]) {
+  await writeFile(prefsPath(), JSON.stringify({ ...localPrefs, directorySuggest: invalid }));
+  assert.deepEqual(loadPrefs(), localPrefs);
+}
 await writeFile(prefsPath(), JSON.stringify({ ...localPrefs, shutdownCommand: "relative", claudeCodeEntrypoint: "invalid", directoryBrowserHome: "/bad\u0000path", codexProxyUrl: "not a URL", proxyUrl: "not a URL" }));
 assert.deepEqual(loadPrefs(), { idleReleaseMinutes: 15, retentionDays: 7, codexResetWatch: true }, "拒绝无效的本机字段");
 

@@ -33,6 +33,7 @@ const { App } = await import("../src/App.tsx");
 const { NewSessionForm } = await import("../src/components/NewSessionForm.tsx");
 const { FilePanel } = await import("../src/components/FilePanel.tsx");
 const { DirectoryBrowser, DirectoryContents } = await import("../src/components/DirectoryBrowser.tsx");
+const { newDirSuggest } = await import("../src/dir-suggest.ts");
 
 let pass = 0;
 const t = async (name, fn) => {
@@ -553,7 +554,7 @@ await t("已加载条目仍未完成扫描时不显示没有更多；完成后�
 
 // 无 DOM 的真实主页组件交互；只替换会话 API/导航和浏览器存储，不代替截图验收。
 async function withNewForm({ saved = "", cwd, sessions = [], meta = { defaultCwd: "/meta", drivers: {}, capabilities: {} }, create } = {}, run) {
-  const fields = ["meta", "sessions", "currentId", "fileMentionRequest", "newSessionCwd", "newSessionRequest", "create", "navigateCreatedSession", "setNewSessionCwd", "sendComposerInput", "commands", "drafts", "newSessionAttachments", "sendTextRestore", "sessionInfoRequest"];
+  const fields = ["meta", "sessions", "currentId", "fileMentionRequest", "newSessionCwd", "newSessionRequest", "newSessionDir", "create", "navigateCreatedSession", "setNewSessionCwd", "sendComposerInput", "commands", "drafts", "newSessionAttachments", "sendTextRestore", "sessionInfoRequest"];
   const previous = Object.fromEntries(fields.map(name => [name, store[name]]));
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const storage = new Map(saved ? [["workbench-last-cwd", saved]] : []);
@@ -563,6 +564,7 @@ async function withNewForm({ saved = "", cwd, sessions = [], meta = { defaultCwd
   } });
   const calls = [], navigations = [], sends = [];
   Object.assign(store, { meta, sessions, currentId: null, fileMentionRequest: null, newSessionCwd: cwd, newSessionRequest: 0, commands: new Map(), drafts: new Map(), newSessionAttachments: [], sendTextRestore: null, sessionInfoRequest: null });
+  store.newSessionDir = newDirSuggest();
   store.create = async input => { calls.push(input); return create ? create(input) : { id: "created-home", cwd: input.cwd }; };
   store.sendComposerInput = async (sessionId, text, mentions) => { sends.push({ sessionId, text, mentions }); return true; };
   store.navigateCreatedSession = (id, info) => {
@@ -971,16 +973,298 @@ await t("主页新建：内嵌地址栏即目录选择，导航不重挂载，�
 });
 
 await t("主页新建：创建失败显示错误、恢复提交且不写成功目录或导航", async () => {
-  await withNewForm({ cwd: "/project", saved: "/previous", create: async () => { throw new Error("创建被拒绝"); } }, async f => {
+  let rejectCreate;
+  const attempt = new Promise((_resolve, reject) => { rejectCreate = reject; });
+  await withNewForm({ cwd: "/project/", saved: "/previous", create: () => attempt }, async f => {
     f.update().props.onSubmit({ preventDefault() {} });
     assert.equal(f.submit().props.disabled, true);
+    assert.equal(store.newSessionDir.locked, true);
+    f.contents().props.onPathChange("/project", false);
+    rejectCreate(new Error("创建被拒绝"));
     await finishNewCreate();
     assert.equal(treeFind(f.update(), node => node.props?.role === "alert").props.children, "创建被拒绝");
     assert.equal(f.submit().props.disabled, false);
+    assert.equal(store.newSessionDir.cwd, "/project");
+    assert.equal(store.newSessionDir.locked, false);
     assert.equal(f.storage.get("workbench-last-cwd"), "/previous");
     assert.deepEqual(f.navigations, []);
     assert.deepEqual(f.sends, [], "创建失败不发送首条消息");
   });
+});
+
+async function withDirectorySuggestion(run, enabled = {}) {
+  const originals = { fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  const originalNow = Date.now;
+  const timers = new Map();
+  const requests = [];
+  let now = 20_000, uploads = 0;
+  Date.now = () => now;
+  globalThis.setTimeout = (fn, delay) => {
+    const id = Symbol();
+    timers.set(id, { fn, at: now + delay });
+    return id;
+  };
+  globalThis.clearTimeout = id => timers.delete(id);
+  globalThis.fetch = (url, init) => {
+    if (url.startsWith("/api/uploads?")) {
+      uploads++;
+      return Promise.resolve(uploads === 1 ? { json: async () => ({ code: 50001, msg: "upload failed" }) }
+        : envelope({ name: "fixture.txt", path: "/uploads/fixture.txt" }));
+    }
+    assert.equal(url, "/api/fs/suggest-directory");
+    assert.equal(init.method, "POST");
+    return new Promise(resolve => requests.push({ ...JSON.parse(init.body), signal: init.signal, resolve }));
+  };
+  const metadata = { drivers: { antigravity: { mentions: true, options: [{ id: "model", values: [{ value: "other", label: "Other" }] }] } }, capabilities: {},
+    ...enabled };
+  try {
+    await withNewForm({ cwd: "/project", meta: metadata }, async f => {
+      const row = () => treeFind(f.update(), node => node.type?.name === "DirectorySuggest");
+      const type = (value = "整理这个学期的课程材料") => f.textarea().props.onChange({ target: { value } });
+      const enter = () => f.textarea().props.onKeyDown(key("Enter"));
+      const tick = ms => {
+        f.update();
+        now += ms;
+        for (const [id, timer] of timers) if (timer.at <= now) {
+          timers.delete(id);
+          timer.fn();
+        }
+      };
+      const answer = async (paths, request = requests.at(-1)) => {
+        request.resolve(paths === null ? { json: async () => ({ code: 50238, msg: "suggest failed" }) } : envelope({ paths }));
+        await finishNewCreate();
+        f.update();
+        await finishNewCreate();
+      };
+      const rowButtons = () => { const node = row(); return treeButtons(node.type(node.props)); };
+      await run({ ...f, row, type, enter, tick, answer, requests, rowButtons, uploads: () => uploads });
+    });
+  } finally {
+    Date.now = originalNow;
+    Object.assign(globalThis, originals);
+  }
+}
+
+const enabledSuggestions = { directorySuggest: true };
+
+await t("目录识别：两秒只查一次，候选回退与首次加载不误锁", async () => {
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.tick(1999);
+    assert.equal(f.requests.length, 0);
+    f.tick(1);
+    f.tick(2000);
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].current, "/project");
+    await f.answer(["/teaching", "/alternative"]);
+    assert.equal(f.cwd(), "/teaching");
+    const contents = f.contents();
+    assert.equal(contents.props.initialPath, "/teaching");
+    contents.props.onPathChange("/teaching", false);
+    assert.equal(store.newSessionDir.locked, false);
+    f.rowButtons().find(button => button.props.title === "/project").props.onClick();
+    assert.equal(f.cwd(), "/project");
+    assert.equal(store.newSessionDir.locked, true);
+  }, enabledSuggestions);
+});
+
+await t("目录识别：直接 Enter 等结果，原目录仅发送一次，变更后保护一秒", async () => {
+  for (const paths of [[], ["/teaching"]]) await withDirectorySuggestion(async f => {
+    f.type();
+    f.enter();
+    f.enter();
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.calls.length, 0);
+    await f.answer(paths);
+    if (paths.length) {
+      assert.equal(f.calls.length, 0);
+      f.tick(999);
+      f.enter();
+      assert.equal(f.calls.length, 0);
+      f.tick(1);
+      f.enter();
+      await finishNewCreate();
+    }
+    f.update();
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].cwd, paths[0] ?? "/project");
+    assert.equal(f.sends.length, 1);
+  }, enabledSuggestions);
+});
+
+await t("目录识别：浏览时只展示候选，等待时可直接用当前目录发送", async () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { activeElement: null };
+  try {
+    await withDirectorySuggestion(async f => {
+      f.type();
+      f.tick(2000);
+      const fieldset = treeFind(f.update(), node => node.type === "fieldset");
+      const listing = {};
+      fieldset.props.ref.current = { contains: () => false, querySelector: () => listing };
+      await f.answer(["/teaching"]);
+      assert.equal(f.cwd(), "/project");
+      assert.equal(store.newSessionDir.judged, null);
+      assert.ok(f.rowButtons().some(button => button.props.title === "/teaching"));
+      fieldset.props.ref.current = null;
+      f.enter();
+      assert.equal(f.requests.length, 2);
+      f.rowButtons().find(button => button.props.children === "就用 project 发送").props.onClick();
+      await finishNewCreate();
+      assert.equal(f.calls.length, 1);
+      assert.equal(f.calls[0].cwd, "/project");
+      assert.equal(f.requests[1].signal.aborted, true);
+      await f.answer(["/late"]);
+      assert.equal(f.calls.length, 1);
+    }, enabledSuggestions);
+  } finally { globalThis.document = previousDocument; }
+});
+
+await t("目录识别：文件夹列表还展开着，按 Enter 等到的结果照常换目录", async () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { activeElement: null };
+  try {
+    await withDirectorySuggestion(async f => {
+      const fieldset = treeFind(f.update(), node => node.type === "fieldset");
+      fieldset.props.ref.current = { contains: () => false, querySelector: selector => selector.includes(".dir-list") ? {} : null };
+      f.type();
+      f.enter();
+      await f.answer(["/teaching"]);
+      assert.equal(f.cwd(), "/teaching");
+      assert.equal(f.calls.length, 0);
+      f.tick(1000);
+      f.enter();
+      await finishNewCreate();
+      assert.equal(f.requests.length, 1);
+      assert.equal(f.calls[0].cwd, "/teaching");
+    }, enabledSuggestions);
+  } finally { globalThis.document = previousDocument; }
+});
+
+await t("目录识别：手填路径打不开时，迟到结果不顶替清空的目录", async () => {
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.tick(2000);
+    f.contents().props.onPathLost();
+    assert.equal(f.requests[0].signal.aborted, true);
+    await f.answer(["/teaching"]);
+    assert.equal(f.cwd(), "");
+    assert.equal(f.submit().props.disabled, true);
+  }, enabledSuggestions);
+});
+
+await t("目录识别未启用：目录加载完成前不发送，完成后发到新目录", async () => {
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.contents().props.onNavigatingChange(true);
+    assert.equal(f.submit().props.disabled, true);
+    f.enter();
+    await finishNewCreate();
+    assert.equal(f.calls.length, 0);
+    f.contents().props.onPathChange("/pasted", true);
+    f.contents().props.onNavigatingChange(false);
+    f.update();
+    f.enter();
+    await finishNewCreate();
+    assert.equal(f.calls[0].cwd, "/pasted");
+  }, { directorySuggest: false });
+});
+
+await t("目录识别：消息太短时不能点找目录", async () => {
+  await withDirectorySuggestion(async f => {
+    f.type("继续");
+    assert.equal(f.rowButtons()[0].props.disabled, true);
+    f.type();
+    assert.equal(f.rowButtons()[0].props.disabled, false);
+  }, enabledSuggestions);
+});
+
+await t("目录识别：编辑、换模型、开始输入法组合、Esc 和地址栏焦点取消待发", async () => {
+  for (const cancel of [
+    f => { f.type("换成另外一段全新的草稿"); f.update(); f.type(); },
+    f => treeFind(f.update(), node => node.type?.name === "NewConfigPills").props.onChange({ model: "other" }),
+    f => f.textarea().props.onCompositionStart(),
+    f => f.update().props.onKeyDownCapture(key("Escape")),
+    f => treeFind(f.update(), node => node.type === "fieldset").props.onFocusCapture(),
+  ]) await withDirectorySuggestion(async f => {
+    f.type();
+    f.enter();
+    cancel(f);
+    await f.answer([]);
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.textarea().props.value, "整理这个学期的课程材料");
+  }, enabledSuggestions);
+});
+
+await t("目录识别：手选、导航中和离开时拦住迟到结果", async () => {
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.enter();
+    f.contents().props.onNavigatingChange(true);
+    assert.equal(f.submit().props.disabled, true);
+    f.enter();
+    f.contents().props.onPathChange("/manual", true);
+    f.contents().props.onNavigatingChange(false);
+    assert.equal(f.requests[0].signal.aborted, true);
+    await f.answer(["/late"]);
+    assert.equal(f.cwd(), "/manual");
+    assert.equal(f.calls.length, 0);
+  }, enabledSuggestions);
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.enter();
+    f.render.dispose();
+    assert.equal(f.requests[0].signal.aborted, true);
+    f.tick(2000);
+    assert.equal(f.requests.length, 1);
+  }, enabledSuggestions);
+  await withDirectorySuggestion(async f => {
+    f.type();
+    f.enter();
+    store.newSessionDir = newDirSuggest(true);
+    store.newSessionCwd = "/explicit";
+    store.newSessionRequest++;
+    await f.answer(["/late"]);
+    assert.equal(f.requests[0].signal.aborted, true);
+    assert.equal(f.cwd(), "/explicit");
+    assert.equal(store.newSessionDir.locked, true);
+    assert.equal(f.calls.length, 0);
+  }, enabledSuggestions);
+});
+
+await t("目录识别：失败后再次 Enter，上传重试复用会话且不识别", async () => {
+  await withDirectorySuggestion(async f => {
+    const input = treeFind(f.update(), node => node.type === "input" && node.props.type === "file");
+    const file = new File(["file"], "fixture.txt", { type: "text/plain" });
+    input.props.onChange({ target: { files: [file], value: "fixture.txt" } });
+    f.type();
+    f.enter();
+    await f.answer(null);
+    assert.equal(f.calls.length, 0);
+    f.enter();
+    await finishNewCreate();
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].cwd, "/project");
+    assert.equal(f.uploads(), 1);
+    assert.equal(f.sends.length, 0);
+    f.type("这是一段重写后的课程安排");
+    f.tick(2000);
+    f.enter();
+    await finishNewCreate();
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.uploads(), 2);
+    assert.equal(f.sends[0].text, "这是一段重写后的课程安排");
+  }, enabledSuggestions);
+  for (const metadata of [{}, { directorySuggest: false }]) await withDirectorySuggestion(async f => {
+    f.type();
+    f.tick(2000);
+    assert.equal(f.row(), undefined);
+    f.enter();
+    await finishNewCreate();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.calls[0].cwd, "/project");
+  }, metadata);
 });
 
 if (!process.exitCode) console.log(`✅ history 前端逻辑回归全过（${pass} 例）`);

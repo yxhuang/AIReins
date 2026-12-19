@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The new-session address bar searches directories by name and opens pasted paths when focus moves away. Hosts can opt into Kimi directory suggestions for the first message, regardless of the selected agent. The composer shows alternatives and the original directory, and asks for confirmation before sending to an automatically selected directory.
+
 ## 0.6.0 (2026-11-22)
 
 ### Added

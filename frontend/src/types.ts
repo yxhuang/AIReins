@@ -231,6 +231,7 @@ interface DriverMeta extends DriverCapabilities {
 }
 
 export interface MetaInfo {
+  directorySuggest?: boolean;
   serverVersion: string;
   /** CLI 版本与配置仍在后台探测；旧后端省略。 */
   metadataPending?: boolean;
@@ -330,6 +331,9 @@ export interface DirectoryEntry {
   /** Unix 毫秒；兼容尚未更新的服务端或不可读元数据。 */
   modifiedAt?: number | null;
 }
+
+export interface DirectoryIndex { dirs: string[]; used: number; truncated: boolean }
+export interface DirectorySuggestion { paths: string[] }
 
 /** GET /api/fs/dirs 的 data：一级子目录及可返回的逻辑父路径；files=1 时多带同层普通文件列表。 */
 export interface DirectoryListing {
